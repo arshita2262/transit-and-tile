@@ -22,14 +22,16 @@ class PhaseOneController {
     private final RequestThrottles throttle;
     private final VerifiedBookingService bookings;
     private final GuestChallengeService challenges;
+    private final com.transitandtile.document.ConfirmationDocument documents;
 
     PhaseOneController(AccountService accounts, WebSession session, RequestThrottles throttle,
-                       VerifiedBookingService bookings, GuestChallengeService challenges) {
+                       VerifiedBookingService bookings, GuestChallengeService challenges, com.transitandtile.document.ConfirmationDocument documents) {
         this.accounts = accounts;
         this.session = session;
         this.throttle = throttle;
         this.bookings = bookings;
         this.challenges = challenges;
+        this.documents = documents;
     }
 
     @GetMapping("/session")
@@ -102,6 +104,15 @@ class PhaseOneController {
     ResponseEntity<BookingResponse> booking(@PathVariable String reference, HttpServletRequest request) {
         return privateResponse(HttpStatus.OK, bookings.read(reference(reference), authorizedActor(request),
                 session.currentGuestReference(request)));
+    }
+
+    @GetMapping("/bookings/{reference}/confirmation-document")
+    ResponseEntity<byte[]> confirmation(@PathVariable String reference,HttpServletRequest request){
+        throttle.use("document:network:"+request.getRemoteAddr(),18,60);
+        var stay=bookings.read(reference(reference),authorizedActor(request),session.currentGuestReference(request));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+                .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=stay-confirmation.pdf")
+                .contentType(MediaType.APPLICATION_PDF).body(documents.render(stay));
     }
 
     @PostMapping("/bookings/{reference}/cancel")

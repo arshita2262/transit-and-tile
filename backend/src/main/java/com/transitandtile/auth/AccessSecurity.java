@@ -52,7 +52,7 @@ class AccessSecurity {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/logout", "/api/v1/guest/challenges", "/api/v1/guest/verify",
                                 "/api/v1/bookings", "/api/v1/quotes").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings/*", "/api/v1/bookings/*/confirmation-document").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/bookings/*/cancel").permitAll()
                         .requestMatchers("/api/v1/me", "/api/v1/me/**").hasRole("CUSTOMER")
                         .anyRequest().denyAll())

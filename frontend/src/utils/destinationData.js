@@ -1,3 +1,5 @@
+export const POSTCARD_WEATHER_NOTE = 'Illustrative sample weather, not a live forecast.';
+
 /**
  * Curated destination details for Destination Postcard Confirmation.
  * Weather is explicitly illustrative sample data (not a live forecast).

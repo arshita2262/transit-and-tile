@@ -1,3 +1,4 @@
+import ConfirmationDocumentButton from '../features/postcard/ConfirmationDocumentButton';
 import ReviewEditor from '../features/engagement/ReviewEditor';
 import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useEffect, useRef, useState } from 'react';
@@ -157,6 +158,7 @@ export default function MyBookings({ booking, onBookingChange }) {
           </button>
         </div>
         {sessionError && <p className="alert alert-warning" role="alert">{sessionError} Reload to try again.</p>}
+        {actor?.role==='CUSTOMER'&&<div className="mb-3 text-center"><Link to="/postcards">Postcard history</Link></div>}
         {actor && <History key={actor.id} activeReference={booking?.bookingReference} revision={historyVersion} onChoose={choose} />}
         {loading && <p className="text-muted" role="status">Opening reservation…</p>}
         {showLookup && <div id="booking-lookup"><GuestVerification onVerified={verified} /></div>}
@@ -263,6 +265,8 @@ export default function MyBookings({ booking, onBookingChange }) {
                 >
                   📮 View Destination Postcard
                 </Link>
+
+                <ConfirmationDocumentButton reference={booking.bookingReference}/>
 
                 {booking.cancellable && (
                   <button

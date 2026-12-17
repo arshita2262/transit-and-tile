@@ -1,8 +1,9 @@
+import ConfirmationDocumentButton from '../features/postcard/ConfirmationDocumentButton';
 import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useState } from 'react';
 import { statusLabel } from '../features/stay/stayLabels';
 import { Link } from 'react-router-dom';
-import { getDestinationDetails } from '../utils/destinationData';
+import { getDestinationDetails, POSTCARD_WEATHER_NOTE } from '../utils/destinationData';
 import { useSession } from '../features/account/SessionContext';
 import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 
@@ -68,7 +69,7 @@ export default function BookingConfirmation({ booking }) {
       // Brand line
       ctx.fillStyle = 'rgba(255,255,255,0.72)';
       ctx.font = '600 11px sans-serif';
-      ctx.fillText('TRANSIT & TILE  ·  DESTINATION POSTCARD  ·  OFFICIAL KEEPSAKE', PAD, 22);
+      ctx.fillText('TRANSIT & TILE  ·  DESTINATION POSTCARD  ·  KEEPSAKE ONLY', PAD, 22);
 
       // Destination name — large hero text
       ctx.fillStyle = '#ffffff';
@@ -97,7 +98,7 @@ export default function BookingConfirmation({ booking }) {
       // ── 3. Hero stamp + postmark ─────────────────────────────────────────
       // Stamp box (rotated)
       const sX = W - 100;
-      const sY = HERO_H + 20;
+      const sY = H - 137;
       ctx.save();
       ctx.translate(sX + 40, sY + 50);
       ctx.rotate(0.055);
@@ -122,7 +123,7 @@ export default function BookingConfirmation({ booking }) {
 
       // Postmark circle
       const pmX = W - 160;
-      const pmY = HERO_H + 68;
+      const pmY = H - 89;
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -143,22 +144,47 @@ export default function BookingConfirmation({ booking }) {
       // Greeting in serif italic
       ctx.fillStyle = '#3d2f1a';
       ctx.font = 'italic 15px Georgia, serif';
-      ctx.fillText(destination.greeting, PAD, bodyY + 20);
+      ctx.fillText(destination.greeting, PAD, bodyY + 20, leftW);
 
       // Salutation
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 17px sans-serif';
-      ctx.fillText(`Dear ${booking.customerName},`, PAD, bodyY + 50);
+      const drawWrapped = (text, x, firstBaseline, width, maxLines, lineHeight) => {
+        const lines = [];
+        let current = '';
+        for (let word of text.trim().split(/\s+/u)) {
+          const combined = current ? `${current} ${word}` : word;
+          if (ctx.measureText(combined).width <= width) {
+            current = combined;
+            continue;
+          }
+          if (current) lines.push(current);
+          // A single long name has no spaces to wrap at; split on Unicode code points.
+          while (ctx.measureText(word).width > width) {
+            const units = Array.from(word);
+            let fit = 1;
+            while (fit < units.length && ctx.measureText(units.slice(0, fit + 1).join('')).width <= width) fit++;
+            lines.push(units.slice(0, fit).join(''));
+            word = units.slice(fit).join('');
+          }
+          current = word;
+        }
+        if (current) lines.push(current);
+        const visible = lines.slice(0, maxLines);
+        if (lines.length > maxLines) visible[maxLines - 1] = lines.slice(maxLines - 1).join(' ');
+        visible.forEach((line, i) => ctx.fillText(line, x, firstBaseline + lineHeight * i, width));
+      };
+      drawWrapped(`Dear ${booking.customerName},`, PAD, bodyY + 39, leftW, 3, 16);
 
       ctx.font = '13px sans-serif';
       ctx.fillStyle = '#334155';
       const line1 = `Your stay at ${booking.hotelName}`;
       const line2 = confirmed ? `(${booking.roomName}) is CONFIRMED!` : `Stay status: ${label}.`;
       const line3 = `${formatDateDisplay(booking.checkIn)}  →  ${formatDateDisplay(booking.checkOut)}  ·  ${booking.nights} ${booking.nights === 1 ? 'night' : 'nights'}`;
-      ctx.fillText(line1, PAD, bodyY + 73);
-      ctx.fillText(line2, PAD, bodyY + 90);
+      ctx.fillText(line1, PAD, bodyY + 86, leftW);
+      ctx.fillText(line2, PAD, bodyY + 101, leftW);
       ctx.fillStyle = '#475569';
-      ctx.fillText(line3, PAD, bodyY + 112);
+      ctx.fillText(line3, PAD, bodyY + 116, leftW);
 
       // Highlight box
       const hBoxY = bodyY + 132;
@@ -182,29 +208,22 @@ export default function BookingConfirmation({ booking }) {
       ctx.fillText('✨  CURATED ATTRACTION', PAD + 14, hBoxY + 22);
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(destination.curatedAttraction.name, PAD + 14, hBoxY + 42);
+      ctx.fillText(destination.curatedAttraction.name, PAD + 14, hBoxY + 42, leftW - 28);
 
       // Wrap attraction description
       ctx.font = '11.5px sans-serif';
       ctx.fillStyle = '#475569';
-      const desc = destination.curatedAttraction.description;
-      const maxChars = 54;
-      const dLine1 = desc.length > maxChars ? desc.slice(0, desc.lastIndexOf(' ', maxChars)) : desc;
-      const dLine2 = desc.slice(dLine1.length).trim();
-      ctx.fillText(dLine1, PAD + 14, hBoxY + 62);
-      if (dLine2) ctx.fillText(dLine2.slice(0, 65), PAD + 14, hBoxY + 78);
+      drawWrapped(destination.curatedAttraction.description, PAD + 14, hBoxY + 62, leftW - 28, 2, 16);
 
       // Tip
       ctx.fillStyle = '#92400e';
       ctx.font = 'italic 11px sans-serif';
-      const tip = `💡 ${destination.localTip}`;
-      ctx.fillText(tip.slice(0, 60), PAD + 14, hBoxY + 102);
-      if (tip.length > 60) ctx.fillText(tip.slice(60, 118), PAD + 14, hBoxY + 118);
+      drawWrapped(`💡 ${destination.localTip}`, PAD + 14, hBoxY + 102, leftW - 28, 2, 16);
 
       // Weather note at base of left column
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'italic 9.5px sans-serif';
-      ctx.fillText('* Illustrative sample weather — not a live forecast.', PAD, H - 22);
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'italic 10.5px sans-serif';
+      ctx.fillText(POSTCARD_WEATHER_NOTE, PAD, H - 22, leftW);
 
       // ── 5. Center dashed divider ─────────────────────────────────────────
       ctx.strokeStyle = '#c8b89a';
@@ -227,13 +246,12 @@ export default function BookingConfirmation({ booking }) {
 
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 15px sans-serif';
-      ctx.fillText(booking.customerName, rX, bodyY + 40);
+      drawWrapped(booking.customerName, rX, bodyY + 37, rW, 3, 16);
 
       ctx.fillStyle = '#64748b';
       ctx.font = '11px sans-serif';
-      ctx.fillText(booking.email || '', rX, bodyY + 58);
-      ctx.fillText(booking.phone || '', rX, bodyY + 74);
-      ctx.fillText(booking.hotelLocation || '', rX, bodyY + 90);
+      ctx.fillText(booking.hotelLocation || '', rX, bodyY + 84, rW);
+      ctx.fillText('Keepsake only, not an entry pass or payment receipt.', rX, bodyY + 96, rW);
 
       // Booking reference block
       const refBoxY = bodyY + 110;
@@ -393,11 +411,12 @@ export default function BookingConfirmation({ booking }) {
                     {/* Left Column */}
                     <div className="col-md-6 tt-postcard-divider pe-md-4">
                       <p className="tt-postcard-greeting">{destination.greeting}</p>
-                      <h5 className="fw-bold mb-1" style={{ color: '#1e293b' }}>Dear {booking.customerName},</h5>
+                      <h5 className="fw-bold mb-1" style={{ color: '#1e293b', overflowWrap: 'anywhere' }}>Dear {booking.customerName},</h5>
                       <p className="mb-3" style={{ fontSize: '0.88rem', color: '#475569', lineHeight: 1.55 }}>
-                        Your stay at <strong style={{ color: '#0f172a' }}>{booking.hotelName}</strong> ({booking.roomName}) is locked in.
-                        We&apos;re delighted to welcome you for{' '}
-                        <strong>{booking.nights} {booking.nights === 1 ? 'night' : 'nights'}</strong>!
+                        {confirmed
+                          ? <>Your stay at <strong>{booking.hotelName}</strong> ({booking.roomName}) is confirmed for{' '}
+                            <strong>{booking.nights} {booking.nights === 1 ? 'night' : 'nights'}</strong>.</>
+                          : <>Keepsake for <strong>{booking.hotelName}</strong> ({booking.roomName}). Stay status: <strong>{label}</strong>.</>}
                       </p>
 
                       {/* Curated Attraction */}
@@ -427,7 +446,7 @@ export default function BookingConfirmation({ booking }) {
                           </span>
                         </div>
                         <small className="d-block mt-1" style={{ fontSize: '0.68rem', color: '#94a3b8', fontStyle: 'italic' }}>
-                          * Predefined illustrative sample — not a live forecast.
+                          {POSTCARD_WEATHER_NOTE}
                         </small>
                       </div>
                     </div>
@@ -488,7 +507,7 @@ export default function BookingConfirmation({ booking }) {
               /* Back View: Itinerary & Voucher Overview */
               <div>
                 <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center border-bottom pb-3 mb-3">
-                  <h4 className="fw-bold mb-0">Postcard Back: Stay Voucher Details</h4>
+                  <h4 className="fw-bold mb-0">Postcard Back: Saved Stay Details</h4>
                   <span className="badge bg-secondary font-monospace text-wrap" style={{ overflowWrap: 'anywhere' }}>{booking.bookingReference}</span>
                 </div>
                 <div className="p-3 bg-white rounded border mb-3">
@@ -541,6 +560,8 @@ export default function BookingConfirmation({ booking }) {
           >
             Manage booking
           </Link>
+          <ConfirmationDocumentButton reference={booking.bookingReference}/>
+          {actor?.role==='CUSTOMER'&&<Link className="btn btn-sm btn-tt-outline" to="/postcards">Postcard history</Link>}
 
           <Link to="/" className="btn btn-link text-decoration-none text-muted">
             Book Another Stay
