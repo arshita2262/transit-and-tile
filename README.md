@@ -185,6 +185,12 @@ npm run lint
 npm run build
 ```
 
+## Continuous Integration
+
+GitHub Actions runs on pushes and pull requests. It verifies the Java 17 backend with a disposable MySQL 8.4 service and runs a clean install, production build, and lint with Node 24. The workflow uses only test-database credentials and does not deploy anything.
+
+For a browser smoke check, follow the local setup above and use fictional guest details: search for a hotel with future dates, reserve a stay, download its PNG postcard, look up the booking, cancel before the cutoff, and verify that availability increases for those dates.
+
 ## Design and Implementation
 
 - The backend exposes REST APIs for hotel search, availability, booking, reservation lookup, and cancellation.

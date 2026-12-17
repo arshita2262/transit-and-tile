@@ -299,7 +299,7 @@ export default function BookingConfirmation() {
       ctx.lineTo(rX + rW, priceY + 46);
       ctx.stroke();
 
-      drawRow('Total Charged:', formatCurrency(booking.totalAmount), priceY + 62, true);
+      drawRow('Booking Total:', formatCurrency(booking.totalAmount), priceY + 62, true);
 
       // Status badge
       ctx.fillStyle = '#dcfce7';
@@ -505,7 +505,7 @@ export default function BookingConfirmation() {
                           <span>{formatCurrency(booking.pricePerNight)}</span>
                         </div>
                         <div className="tt-postcard-price-row total">
-                          <span>Total Charged</span>
+                          <span>Booking Total</span>
                           <span style={{ color: destination.colorAccent }}>{formatCurrency(booking.totalAmount)}</span>
                         </div>
                       </div>
