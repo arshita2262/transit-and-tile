@@ -3,7 +3,6 @@ package com.transitandtile.service;
 import com.transitandtile.dto.response.AvailabilityResponse;
 import com.transitandtile.entity.Hotel;
 import com.transitandtile.entity.RoomType;
-import com.transitandtile.exception.InvalidDateRangeException;
 import com.transitandtile.exception.ResourceNotFoundException;
 import com.transitandtile.repository.HotelRepository;
 import com.transitandtile.repository.RoomTypeRepository;
@@ -25,13 +24,15 @@ public class AvailabilityService {
     private final HotelRepository hotelRepository;
     private final RoomTypeRepository roomTypeRepository;
     private final RoomInventory roomInventory;
+    private final StayDateRules dates;
 
     public AvailabilityService(HotelRepository hotelRepository,
                                RoomTypeRepository roomTypeRepository,
-                               RoomInventory roomInventory) {
+                               RoomInventory roomInventory, StayDateRules dates) {
         this.hotelRepository = hotelRepository;
         this.roomTypeRepository = roomTypeRepository;
         this.roomInventory = roomInventory;
+        this.dates = dates;
     }
 
     /**
@@ -49,11 +50,12 @@ public class AvailabilityService {
      * @return AvailabilityResponse with accurate counts and calculated pricing
      */
     public AvailabilityResponse checkAvailability(Long hotelId, LocalDate checkIn, LocalDate checkOut) {
-        validateStayDates(checkIn, checkOut);
+        StayDateRules.ordered(checkIn, checkOut);
 
         Hotel hotel = hotelRepository.findById(hotelId)
-                .orElseThrow(() -> new ResourceNotFoundException("Hotel", hotelId));
+                .filter(Hotel::isActive).orElseThrow(() -> new ResourceNotFoundException("Hotel", hotelId));
 
+        dates.validate(checkIn, checkOut, ZoneId.of(hotel.getHotelZone()));
         RoomType roomType = hotel.getRoomType();
         if (roomType == null) {
             roomType = roomTypeRepository.findByHotelId(hotelId)
@@ -98,18 +100,4 @@ public class AvailabilityService {
      * - Check-in cannot be before current date in local date context.
      * - Check-out must be strictly after check-in.
      */
-    public void validateStayDates(LocalDate checkIn, LocalDate checkOut) {
-        if (checkIn == null || checkOut == null) {
-            throw new InvalidDateRangeException("Both check-in and check-out dates are required.");
-        }
-
-        LocalDate today = LocalDate.now(LOCAL_ZONE);
-        if (checkIn.isBefore(today)) {
-            throw new InvalidDateRangeException("Check-in date cannot be in the past. Current date is: " + today);
-        }
-
-        if (!checkOut.isAfter(checkIn)) {
-            throw new InvalidDateRangeException("Check-out date must be strictly after check-in date.");
-        }
-    }
 }

@@ -5,13 +5,13 @@ import com.transitandtile.dto.request.BookingLookupRequest;
 import com.transitandtile.dto.request.BookingRequest;
 import com.transitandtile.dto.response.BookingResponse;
 import com.transitandtile.entity.Booking;
+import com.transitandtile.entity.BookedTerms;
 import com.transitandtile.entity.BookingStatus;
 import com.transitandtile.entity.Hotel;
 import com.transitandtile.entity.RoomType;
 import com.transitandtile.exception.BookingConflictException;
 import com.transitandtile.exception.BookingNotFoundException;
 import com.transitandtile.exception.CancellationWindowClosedException;
-import com.transitandtile.exception.InvalidDateRangeException;
 import com.transitandtile.exception.ResourceNotFoundException;
 import com.transitandtile.exception.RoomNotAvailableException;
 import com.transitandtile.repository.BookingRepository;
@@ -51,17 +51,19 @@ public class BookingService {
     private final BookingReferenceGenerator referenceGenerator;
     private final RoomInventory roomInventory;
     private final CancellationPolicy cancellationPolicy;
+    private final StayDateRules dates;
 
     public BookingService(RoomTypeRepository roomTypeRepository,
                           BookingRepository bookingRepository,
                           BookingReferenceGenerator referenceGenerator,
                           RoomInventory roomInventory,
-                          CancellationPolicy cancellationPolicy) {
+                          CancellationPolicy cancellationPolicy, StayDateRules dates) {
         this.roomTypeRepository = roomTypeRepository;
         this.bookingRepository = bookingRepository;
         this.referenceGenerator = referenceGenerator;
         this.roomInventory = roomInventory;
         this.cancellationPolicy = cancellationPolicy;
+        this.dates = dates;
     }
 
     /**
@@ -77,7 +79,7 @@ public class BookingService {
      *
      * @param request validated booking request DTO
      * @return BookingResponse with backend-authoritative confirmation details
-     * @throws InvalidDateRangeException  if dates are invalid
+     * @throws com.transitandtile.exception.InvalidDateRangeException if dates are invalid
      * @throws ResourceNotFoundException  if the room type does not exist
      * @throws RoomNotAvailableException  if no rooms are available for the requested dates
      */
@@ -93,7 +95,7 @@ public class BookingService {
     }
 
     private BookingResponse create(BookingRequest request, Long owner, String key, String hash) {
-        validateDates(request.getCheckIn(), request.getCheckOut());
+        StayDateRules.ordered(request.getCheckIn(), request.getCheckOut());
 
         // Acquire pessimistic write lock on the room type row.
         // This serializes competing booking requests for the same room type under InnoDB.
@@ -101,6 +103,13 @@ public class BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Room type", request.getRoomTypeId()));
 
         Hotel hotel = roomType.getHotel();
+        dates.validate(request.getCheckIn(), request.getCheckOut(), ZoneId.of(hotel.getHotelZone()));
+        if (!hotel.isActive() || !roomType.isActive()) throw new ResourceNotFoundException("Room type", roomType.getId());
+        int guests = request.getPartySize() == null ? 1 : request.getPartySize();
+        if (guests < 1 || guests > roomType.getCapacity()) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "This room category accommodates at most " + roomType.getCapacity() + " guests.");
+        }
 
         // Recheck availability while holding the lock.
         int peakBookedRooms = roomInventory.peakBookedRooms(
@@ -117,7 +126,7 @@ public class BookingService {
         BigDecimal pricePerNight = roomType.getPricePerNight().setScale(2, RoundingMode.HALF_UP);
         BigDecimal totalAmount = pricePerNight.multiply(BigDecimal.valueOf(nights)).setScale(2, RoundingMode.HALF_UP);
 
-        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        String normalizedEmail = request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
 
         Booking booking;
         if (key == null) {
@@ -145,7 +154,7 @@ public class BookingService {
      */
     @Transactional(readOnly = true)
     public BookingResponse lookupBooking(BookingLookupRequest request) {
-        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        String normalizedEmail = request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
         Booking booking = bookingRepository.findByBookingReferenceAndEmailIgnoreCase(
                 request.getBookingReference().trim(), normalizedEmail
         ).orElseThrow(BookingNotFoundException::new);
@@ -171,7 +180,7 @@ public class BookingService {
      */
     @Transactional
     public BookingResponse cancelBooking(String reference, BookingCancelRequest request) {
-        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        String normalizedEmail = request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
         Booking booking = bookingRepository.findForCancellation(
                 reference.trim(), normalizedEmail
         ).orElseThrow(BookingNotFoundException::new);
@@ -187,7 +196,7 @@ public class BookingService {
 
         RoomType roomType = booking.getRoomType();
         Hotel hotel = roomType.getHotel();
-        OffsetDateTime deadline = cancellationPolicy.deadline(booking.getCheckIn(), hotel.getCheckInTime());
+        OffsetDateTime deadline = savedDeadline(booking, hotel);
         if (!cancellationPolicy.isWithinWindow(deadline)) {
             throw new CancellationWindowClosedException();
         }
@@ -232,8 +241,15 @@ public class BookingService {
      */
     private Booking draft(RoomType roomType, BookingRequest request, String email,
             BigDecimal price, BigDecimal total, String reference) {
-        return new Booking(roomType, reference, request.getCustomerName().trim(), email, request.getPhone().trim(),
+        Booking booking = new Booking(roomType, reference, request.getCustomerName().trim(), email, request.getPhone().trim(),
                 request.getCheckIn(), request.getCheckOut(), price, total, BookingStatus.CONFIRMED, LocalDateTime.now(LOCAL_ZONE));
+        Hotel hotel = roomType.getHotel();
+        OffsetDateTime deadline = cancellationPolicy.deadline(request.getCheckIn(), hotel.getCheckInTime(), ZoneId.of(hotel.getHotelZone()));
+        booking.captureAgreement(request.getPartySize() == null ? 1 : request.getPartySize(),
+                new BookedTerms(hotel.getName(), hotel.getLocation(), roomType.getRoomName(), hotel.getHotelZone(),
+                        hotel.getCheckInTime().toString(), hotel.getCheckOutTime().toString(), CancellationPolicy.descriptionFor(ZoneId.of(hotel.getHotelZone())),
+                        deadline.toString(), roomType.getCapacity(), false));
+        return booking;
     }
 
     public BookingResponse snapshot(Booking booking) {
@@ -242,14 +258,15 @@ public class BookingService {
     }
 
     private BookingResponse toResponse(Booking booking, Hotel hotel, RoomType roomType, long nights) {
+        BookedTerms terms = booking.getBookedTerms();
         BookingResponse response = new BookingResponse(
                 booking.getBookingReference(),
                 booking.getStatus().name(),
                 hotel.getId(),
-                hotel.getName(),
-                hotel.getLocation(),
+                terms == null ? hotel.getName() : terms.hotelName(),
+                terms == null ? hotel.getLocation() : terms.hotelLocation(),
                 roomType.getId(),
-                roomType.getRoomName(),
+                terms == null ? roomType.getRoomName() : terms.roomName(),
                 booking.getCustomerName(),
                 booking.getEmail(),
                 booking.getPhone(),
@@ -260,11 +277,14 @@ public class BookingService {
                 booking.getTotalAmount(),
                 booking.getCreatedAt()
         );
-        OffsetDateTime deadline = cancellationPolicy.deadline(booking.getCheckIn(), hotel.getCheckInTime());
+        OffsetDateTime deadline = savedDeadline(booking, hotel);
         response.setCancellationDeadline(deadline);
         response.setCancellable(booking.getStatus() == BookingStatus.CONFIRMED
                 && cancellationPolicy.isWithinWindow(deadline));
-        response.setCancellationPolicy(CancellationPolicy.DESCRIPTION);
+        response.setCancellationPolicy(terms == null ? CancellationPolicy.descriptionFor(ZoneId.of(hotel.getHotelZone())) : terms.cancellationPolicy());
+        response.setStayTerms(booking.getGuestCount(), terms == null ? null : terms.timeZone(),
+                terms == null ? null : terms.checkInTime(), terms == null ? null : terms.checkOutTime(),
+                terms != null && terms.reconstructed());
         return response;
     }
 
@@ -274,18 +294,10 @@ public class BookingService {
      * - Check-in cannot be in the past (India/Kolkata date context).
      * - Check-out must be strictly after check-in.
      */
-    private void validateDates(LocalDate checkIn, LocalDate checkOut) {
-        if (checkIn == null || checkOut == null) {
-            throw new InvalidDateRangeException("Both check-in and check-out dates are required.");
-        }
-        LocalDate today = LocalDate.now(LOCAL_ZONE);
-        if (checkIn.isBefore(today)) {
-            throw new InvalidDateRangeException(
-                    "Check-in date cannot be in the past. Current date is: " + today);
-        }
-        if (!checkOut.isAfter(checkIn)) {
-            throw new InvalidDateRangeException(
-                    "Check-out date must be strictly after check-in date.");
-        }
+    private OffsetDateTime savedDeadline(Booking booking, Hotel hotel) {
+        BookedTerms terms = booking.getBookedTerms();
+        return terms == null ? cancellationPolicy.deadline(booking.getCheckIn(), hotel.getCheckInTime(), ZoneId.of(hotel.getHotelZone()))
+                : OffsetDateTime.parse(terms.cancellationDeadline());
     }
+
 }

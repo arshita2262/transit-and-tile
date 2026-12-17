@@ -16,7 +16,12 @@ public interface RoomTypeRepository extends JpaRepository<RoomType, Long> {
     /**
      * Retrieve the unique room type assigned to a specific hotel.
      */
-    Optional<RoomType> findByHotelId(Long hotelId);
+    default Optional<RoomType> findByHotelId(Long hotelId) {
+        return findFirstByHotelIdAndActiveTrueOrderByIdAsc(hotelId);
+    }
+
+    Optional<RoomType> findFirstByHotelIdAndActiveTrueOrderByIdAsc(Long hotelId);
+    java.util.List<RoomType> findByHotelIdAndActiveTrueOrderByIdAsc(Long hotelId);
 
     /**
      * Retrieve a room type by ID with a pessimistic write lock.

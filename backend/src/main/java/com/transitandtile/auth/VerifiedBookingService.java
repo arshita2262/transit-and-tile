@@ -108,7 +108,9 @@ class VerifiedBookingService {
         var result = repository.findOwnerHistory(actor.id(), bucket, today, BookingStatus.CONFIRMED,
                 BookingStatus.CANCELLED, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "checkIn", "id")));
         return new History(result.getContent().stream().map(b ->
-                new Stay(b.getBookingReference(), b.getRoomType().getHotel().getName(), b.getRoomType().getRoomName(),
+                new Stay(b.getBookingReference(),
+                        b.getBookedTerms() == null ? b.getRoomType().getHotel().getName() : b.getBookedTerms().hotelName(),
+                        b.getBookedTerms() == null ? b.getRoomType().getRoomName() : b.getBookedTerms().roomName(),
                         b.getCheckIn(), b.getCheckOut(), b.getStatus().name(), b.getTotalAmount())).toList(),
                 result.getNumber(), result.getTotalPages(), result.getTotalElements());
     }
@@ -156,6 +158,8 @@ class VerifiedBookingService {
                 out.writeUTF(request.getPhone().trim());
                 out.writeUTF(request.getCheckIn().toString());
                 out.writeUTF(request.getCheckOut().toString());
+                // An omitted value preserves the exact Phase 1 digest for legacy booking retries.
+                if (request.getPartySize() != null && request.getPartySize() != 1) out.writeInt(request.getPartySize());
             }
             return GuestCodeCrypto.hash(java.util.Base64.getEncoder().encodeToString(buffer.toByteArray()));
         } catch (IOException e) {

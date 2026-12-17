@@ -18,6 +18,10 @@ public class CancellationPolicy {
             + " hours before the hotel's check-in time (IST) at no charge. "
             + "Online cancellation is unavailable after that deadline. No payment is collected in this demo.";
 
+    public static String descriptionFor(ZoneId zone) {
+        return HOTEL_ZONE.equals(zone) ? DESCRIPTION : DESCRIPTION.replace("(IST)", "(" + zone.getId() + ")");
+    }
+
     private final Clock clock;
 
     public CancellationPolicy(Clock clock) {
@@ -25,7 +29,11 @@ public class CancellationPolicy {
     }
 
     public OffsetDateTime deadline(LocalDate checkIn, LocalTime hotelCheckInTime) {
-        return ZonedDateTime.of(checkIn, hotelCheckInTime, HOTEL_ZONE)
+        return deadline(checkIn, hotelCheckInTime, HOTEL_ZONE);
+    }
+
+    public OffsetDateTime deadline(LocalDate checkIn, LocalTime hotelCheckInTime, ZoneId zone) {
+        return ZonedDateTime.of(checkIn, hotelCheckInTime, zone)
                 .minusHours(NOTICE_HOURS)
                 .toOffsetDateTime();
     }

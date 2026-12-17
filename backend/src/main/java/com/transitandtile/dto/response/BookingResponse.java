@@ -11,6 +11,26 @@ import java.time.OffsetDateTime;
  * Never exposes JPA entities directly.
  */
 public class BookingResponse {
+    private Integer partySize;
+    private String propertyTimeZone;
+    private String agreedCheckInTime;
+    private String agreedCheckOutTime;
+    private boolean legacyTermsReconstructed;
+
+    public Integer getPartySize() { return partySize; }
+    public String getPropertyTimeZone() { return propertyTimeZone; }
+    public String getAgreedCheckInTime() { return agreedCheckInTime; }
+    public String getAgreedCheckOutTime() { return agreedCheckOutTime; }
+    public boolean isLegacyTermsReconstructed() { return legacyTermsReconstructed; }
+
+    public void setStayTerms(Integer partySize, String timeZone, String checkIn, String checkOut, boolean legacy) {
+        this.partySize = partySize;
+        this.propertyTimeZone = timeZone;
+        this.agreedCheckInTime = checkIn;
+        this.agreedCheckOutTime = checkOut;
+        this.legacyTermsReconstructed = legacy;
+    }
+
 
     private String bookingReference;
     private String status;

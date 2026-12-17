@@ -7,11 +7,11 @@ import java.util.List;
 
 /**
  * JPA entity representing the ROOM_TYPE domain table.
- * Each Hotel has exactly one RoomType for this assignment (enforced by unique hotel_id).
+ * A hotel has independent inventory pools for its room categories.
  */
 @Entity
 @Table(name = "room_type", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_room_type_hotel", columnNames = {"hotel_id"})
+    @UniqueConstraint(name = "uk_hotel_room_name", columnNames = {"hotel_id", "room_name"})
 })
 public class RoomType {
 
@@ -20,8 +20,8 @@ public class RoomType {
     @Column(name = "room_type_id")
     private Long id;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "hotel_id", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hotel_id", nullable = false)
     private Hotel hotel;
 
     @Column(name = "room_name", nullable = false, length = 100)
@@ -41,6 +41,21 @@ public class RoomType {
 
     @OneToMany(mappedBy = "roomType", fetch = FetchType.LAZY)
     private List<Booking> bookings = new ArrayList<>();
+
+    @Column(name = "bed_configuration", length = 80)
+    private String bedConfiguration;
+    @Column(name = "area_m2", precision = 7, scale = 2)
+    private BigDecimal areaM2;
+    @Column(nullable = false)
+    @org.hibernate.annotations.ColumnDefault("TRUE")
+    private boolean active = true;
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    private long version;
+
+    public String getBedConfiguration() { return bedConfiguration; }
+    public BigDecimal getAreaM2() { return areaM2; }
+    public boolean isActive() { return active; }
 
     public RoomType() {
     }

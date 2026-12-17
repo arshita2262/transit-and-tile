@@ -36,7 +36,7 @@ public class HotelService {
             hotels = hotelRepository.findAll();
         }
 
-        return hotels.stream()
+        return hotels.stream().filter(Hotel::isActive)
                 .map(this::toCardResponse)
                 .collect(Collectors.toList());
     }
@@ -47,7 +47,7 @@ public class HotelService {
      */
     public HotelDetailResponse getHotelDetails(Long hotelId) {
         Hotel hotel = hotelRepository.findById(hotelId)
-                .orElseThrow(() -> new ResourceNotFoundException("Hotel", hotelId));
+                .filter(Hotel::isActive).orElseThrow(() -> new ResourceNotFoundException("Hotel", hotelId));
 
         return toDetailResponse(hotel);
     }
@@ -86,7 +86,7 @@ public class HotelService {
             );
         }
 
-        return new HotelDetailResponse(
+        var result = new HotelDetailResponse(
                 hotel.getId(),
                 hotel.getName(),
                 hotel.getLocation(),
@@ -96,8 +96,12 @@ public class HotelService {
                 hotel.getImageUrls(),
                 hotel.getCheckInTime(),
                 hotel.getCheckOutTime(),
-                CancellationPolicy.DESCRIPTION,
+                CancellationPolicy.descriptionFor(java.time.ZoneId.of(hotel.getHotelZone())),
                 roomResponse
         );
+        result.setPropertyInfo(new HotelDetailResponse.PropertyInfo(hotel.getCity(), hotel.getRegion(),
+                hotel.getAddress(), hotel.getLatitude(), hotel.getLongitude(), hotel.getPropertyType(), hotel.getStars(),
+                hotel.getHotelZone()));
+        return result;
     }
 }

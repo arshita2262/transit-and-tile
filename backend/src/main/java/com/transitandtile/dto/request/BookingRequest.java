@@ -37,6 +37,13 @@ public class BookingRequest {
     @NotNull(message = "Check-out date is required")
     private LocalDate checkOut;
 
+    @jakarta.validation.constraints.Min(value = 1, message = "At least one guest is required")
+    @jakarta.validation.constraints.Max(value = 30, message = "Guest count cannot exceed 30")
+    private Integer partySize;
+
+    public Integer getPartySize() { return partySize; }
+    public void setPartySize(Integer partySize) { this.partySize = partySize; }
+
     public BookingRequest() {
     }
 

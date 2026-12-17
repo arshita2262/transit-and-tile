@@ -5,6 +5,12 @@ import java.time.LocalTime;
 import java.util.List;
 
 public class HotelDetailResponse {
+    public record PropertyInfo(String city, String region, String address, BigDecimal latitude,
+                               BigDecimal longitude, String propertyType, Short stars, String timeZone) {}
+    private PropertyInfo propertyInfo;
+    public PropertyInfo getPropertyInfo() { return propertyInfo; }
+    public void setPropertyInfo(PropertyInfo value) { propertyInfo = value; }
+
 
     private Long id;
     private String name;

@@ -49,8 +49,32 @@ public class Hotel {
     @Column(name = "cancellation_policy", nullable = false, columnDefinition = "TEXT")
     private String cancellationPolicy;
 
-    @OneToOne(mappedBy = "hotel", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private RoomType roomType;
+    @OneToMany(mappedBy = "hotel", fetch = FetchType.LAZY)
+    @OrderBy("id ASC")
+    private List<RoomType> roomTypes = new ArrayList<>();
+
+    @Column(length = 100)
+    private String city;
+    @Column(length = 100)
+    private String region;
+    @Column(length = 300)
+    private String address;
+    @Column(precision = 9, scale = 6)
+    private BigDecimal latitude;
+    @Column(precision = 9, scale = 6)
+    private BigDecimal longitude;
+    @Column(name = "property_type", length = 32)
+    private String propertyType;
+    private Short stars;
+    @Column(name = "hotel_zone", nullable = false, length = 64)
+    @org.hibernate.annotations.ColumnDefault("'Asia/Kolkata'")
+    private String hotelZone = "Asia/Kolkata";
+    @Column(nullable = false)
+    @org.hibernate.annotations.ColumnDefault("TRUE")
+    private boolean active = true;
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    private long version;
 
     public Hotel() {
     }
@@ -149,14 +173,26 @@ public class Hotel {
         this.cancellationPolicy = cancellationPolicy;
     }
 
+    // The legacy view uses one designated (oldest active) category. New readers use the list.
     public RoomType getRoomType() {
-        return roomType;
+        return roomTypes.stream().filter(RoomType::isActive).findFirst().orElse(null);
     }
 
     public void setRoomType(RoomType roomType) {
-        this.roomType = roomType;
-        if (roomType != null && roomType.getHotel() != this) {
-            roomType.setHotel(this);
+        if (roomType != null && !roomTypes.contains(roomType)) {
+            roomTypes.add(roomType);
+            if (roomType.getHotel() != this) roomType.setHotel(this);
         }
     }
+
+    public List<RoomType> getRoomTypes() { return java.util.Collections.unmodifiableList(roomTypes); }
+    public boolean isActive() { return active; }
+    public String getCity() { return city; }
+    public String getRegion() { return region; }
+    public String getAddress() { return address; }
+    public BigDecimal getLatitude() { return latitude; }
+    public BigDecimal getLongitude() { return longitude; }
+    public String getPropertyType() { return propertyType; }
+    public Short getStars() { return stars; }
+    public String getHotelZone() { return hotelZone; }
 }

@@ -76,6 +76,21 @@ public class Booking {
         this.requestHash = digest;
     }
 
+    @Column(name = "guest_count")
+    private Integer guestCount;
+    @Convert(converter = BookedTermsConverter.class)
+    @Column(name = "booked_terms", columnDefinition = "TEXT")
+    private BookedTerms bookedTerms;
+
+    public Integer getGuestCount() { return guestCount; }
+    public BookedTerms getBookedTerms() { return bookedTerms; }
+
+    public void captureAgreement(int guestCount, BookedTerms terms) {
+        if (bookedTerms != null) throw new IllegalStateException("Booked terms cannot be updated.");
+        this.guestCount = guestCount;
+        this.bookedTerms = terms;
+    }
+
     public Booking() {
     }
 
