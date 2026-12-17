@@ -11,7 +11,9 @@ public class NotificationEvents {
     public enum Kind {
         REGISTERED("Welcome to Transit & Tile"),
         CONFIRMED("Booking confirmed"), CANCELLED("Booking cancelled"), CHECKED_IN("Checked in"),
-        CHECKED_OUT("Checked out"), NO_SHOW("Marked as a no-show"), PRE_ARRIVAL("Upcoming stay reminder");
+        CHECKED_OUT("Checked out"), NO_SHOW("Marked as a no-show"), PRE_ARRIVAL("Upcoming stay reminder"),
+        SANDBOX_PAID("Test payment recorded"), SANDBOX_REFUNDED("Test refund recorded"),
+        SANDBOX_LATE("Test payment received after hold ended");
         public final String title;
         Kind(String title){this.title=title;}
     }
@@ -47,6 +49,13 @@ public class NotificationEvents {
         String reminder="stay:"+booking.getId()+":arrival-reminder";
         queue(reminder,"IN_APP",Kind.PRE_ARRIVAL,user,booking.getId(),due,arrival);
         if(synthetic(destination))queue(reminder,"EMAIL",Kind.PRE_ARRIVAL,user,booking.getId(),due,arrival);
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void sandboxPayment(Booking booking,String key,Kind kind,Instant time){
+        if(kind!=Kind.SANDBOX_PAID&&kind!=Kind.SANDBOX_REFUNDED&&kind!=Kind.SANDBOX_LATE)
+            throw new IllegalArgumentException("Choose a local payment update.");
+        if(booking.getOwnerId()!=null)notice(jdbc,"test-payment:"+key,kind,booking.getOwnerId(),booking.getId(),time);
     }
 
     private void queue(String key,String channel,Kind kind,Long user,Long booking,Instant due,Instant expires){

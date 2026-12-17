@@ -49,14 +49,15 @@ public class TransitionService {
     private final StayStore store;
     private final AuditWriter audit;
     private final CancellationPolicy cancellation;
+    private final com.transitandtile.payment.RefundService refunds;
 
     TransitionService(Clock clock, BookingRepository bookings, RoomTypeRepository rooms,
-                      StayStore store, AuditWriter audit, CancellationPolicy cancellation,
+                      StayStore store, AuditWriter audit, CancellationPolicy cancellation, com.transitandtile.payment.RefundService refunds,
                       @Value("${transit.stay.arrival-grace-hours:6}") long graceHours,
                       @Value("${transit.stay.staff-writes:true}") boolean staffWrites) {
         if (graceHours < 1 || graceHours > 24) throw new IllegalArgumentException("Arrival grace must be 1–24 hours.");
         this.clock = clock; this.bookings = bookings; this.rooms = rooms; this.store = store;
-        this.audit = audit; this.cancellation = cancellation; this.staffWrites = staffWrites;
+        this.audit = audit; this.cancellation = cancellation; this.staffWrites = staffWrites; this.refunds = refunds;
         this.grace = Duration.ofHours(graceHours);
     }
 
@@ -71,7 +72,8 @@ public class TransitionService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void confirmed(Booking booking) {
         store.append(booking, null, booking.getOwnerId() == null ? "GUEST" : "CUSTOMER",
-                booking.getOwnerId(), "confirmation", null, clock.instant(), null);
+                booking.getOwnerId(), booking.getStatus() == BookingStatus.PENDING ? "hold-start" : "confirmation",
+                null, clock.instant(), null);
     }
 
     @Transactional(propagation=Propagation.MANDATORY)
@@ -131,6 +133,7 @@ public class TransitionService {
         booking.recordTransition(next, LocalDateTime.ofInstant(recordedAt, ZoneOffset.UTC),
                 StayRules.stockEnd(booking, change.action, now), actor.kind);
         store.append(booking, previous, actor.kind, actor.id, key, digest, recordedAt, staff ? reason : "Traveller requested cancellation.");
+        if (next == BookingStatus.CANCELLED && booking.getHoldExpiresAt()!=null) refunds.cancelled(booking,recordedAt);
         if (staff) audit.write(actor.id, "STAY_" + change.action, "BOOKING", Long.toString(booking.getId()),
                 Map.of("status", previous, "version", booking.getEventVersion()-1),
                 Map.of("status", next, "version", booking.getEventVersion()), reason);

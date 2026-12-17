@@ -57,9 +57,29 @@ public class ConfirmationDocument {
         heading(parts,"About this document");
         line(parts,"This is a booking record, not a payment receipt, invoice, or permission to enter the property.");
         line(parts,"For the latest status or to manage the reservation, open your private booking in Transit & Tile.");
+        return render("Stay confirmation",parts);
+    }
+
+    public byte[] renderSandboxInvoice(com.transitandtile.payment.CheckoutService.Invoice invoice){
+        var parts=new ArrayList<Segment>();
+        heading(parts,"SIMULATED ONLY / NOT A TAX INVOICE");
+        line(parts,"No money moved. Do not use this document for accounting, reimbursement, or tax reporting.");
+        line(parts,"Record: "+invoice.fixtureNumber());
+        line(parts,"Issued: "+invoice.issuedAt());
+        line(parts,"Stay: "+invoice.reference()+" / "+invoice.hotel()+" / "+invoice.room());
+        line(parts,"Guest: "+invoice.traveller());
+        line(parts,"Dates: "+invoice.checkIn()+" to "+invoice.checkOut());
+        heading(parts,"Frozen sandbox breakdown (INR)");
+        invoice.lines().forEach(x->line(parts,x));
+        line(parts,"Simulated capture: INR "+invoice.amount().toPlainString());
+        line(parts,"Check Manage booking for current test refund status. This frozen record does not change.");
+        return render("Sandbox invoice",parts);
+    }
+
+    private static byte[] render(String title,List<Segment> parts){
         if(!RENDER_SLOTS.tryAcquire())throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Document generation is busy. Retry or use the accessible booking details.");
-        try{return pdf(raster(parts));}
+        try{return pdf(raster(title,parts));}
         catch(IOException invalid){throw new IllegalStateException("Could not prepare the confirmation document.",invalid);}
         finally {RENDER_SLOTS.release();}
     }
@@ -74,7 +94,7 @@ public class ConfirmationDocument {
         private final List<Glyph> text=new ArrayList<>();
         private float y=184;
 
-        PageCanvas(int number){
+        PageCanvas(String document,int number){
             glyphs.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             glyphs.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             glyphs.setColor(new Color(251,249,245));
@@ -82,7 +102,7 @@ public class ConfirmationDocument {
             glyphs.setColor(ACCENT);glyphs.fillRect(0,0,WIDTH,14);
             glyphs.setFont(TEXT);glyphs.drawString("TRANSIT & TILE",LEFT,70);
             glyphs.setFont(HERO);glyphs.setColor(INK);
-            String title=number==1?"Stay confirmation":"Stay confirmation (continued)";
+            String title=number==1?document:document+" (continued)";
             glyphs.drawString(title,LEFT,130);
             text.add(new Glyph(130,title));
             glyphs.setColor(ACCENT);glyphs.drawLine((int)LEFT,150,(int)RIGHT,150);
@@ -110,19 +130,19 @@ public class ConfirmationDocument {
         }
     }
 
-    private static List<Sheet> raster(List<Segment> input)throws IOException{
-        var pages=new ArrayList<Sheet>();var page=new PageCanvas(1);
+    private static List<Sheet> raster(String title,List<Segment> input)throws IOException{
+        var pages=new ArrayList<Sheet>();var page=new PageCanvas(title,1);
         for(var line:input){
             String text=line.text().replaceAll("[\\p{Cc}]+"," ").strip();
             if(text.isEmpty())continue;
-            if(line.font().equals(HEAD)&&page.y+85>CONTENT_BOTTOM){pages.add(page.finished());page=new PageCanvas(pages.size()+1);}
+            if(line.font().equals(HEAD)&&page.y+85>CONTENT_BOTTOM){pages.add(page.finished());page=new PageCanvas(title,pages.size()+1);}
             var rich=new AttributedString(text);rich.addAttribute(TextAttribute.FONT,line.font());
             var wrapping=new LineBreakMeasurer(rich.getIterator(),page.glyphs.getFontRenderContext());
             while(wrapping.getPosition()<text.length()){
                 int before=wrapping.getPosition();
                 var next=wrapping.nextLayout(RIGHT-LEFT);
                 float height=next.getAscent()+next.getDescent()+next.getLeading()+2;
-                if(page.y+height>CONTENT_BOTTOM){pages.add(page.finished());page=new PageCanvas(pages.size()+1);}
+                if(page.y+height>CONTENT_BOTTOM){pages.add(page.finished());page=new PageCanvas(title,pages.size()+1);}
                 page.glyphs.setColor(line.font().equals(HEAD)?ACCENT:INK);
                 if(pages.size()>=MAX_PAGES)throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,"This export is too long. Use the accessible booking details.");
