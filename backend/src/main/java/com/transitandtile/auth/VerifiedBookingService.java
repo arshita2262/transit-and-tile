@@ -38,17 +38,19 @@ class VerifiedBookingService {
     private final BookingRepository repository;
     private final BookingService core;
     private final Clock clock;
+    private final com.transitandtile.pricing.QuoteService quotes;
     private final com.transitandtile.stay.TransitionService transitions;
     private final com.transitandtile.stay.StayStore stays;
     private final TransactionTemplate attempts;
     VerifiedBookingService(BookingRepository repository, BookingService core, Clock clock,
             PlatformTransactionManager manager, com.transitandtile.stay.TransitionService transitions,
-            com.transitandtile.stay.StayStore stays) {
+            com.transitandtile.stay.StayStore stays, com.transitandtile.pricing.QuoteService quotes) {
         this.repository = repository;
         this.core = core;
         this.clock = clock;
         this.transitions = transitions;
         this.stays = stays;
+        this.quotes = quotes;
         attempts = new TransactionTemplate(manager);
         attempts.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         attempts.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -162,7 +164,7 @@ class VerifiedBookingService {
         throw new BookingNotFoundException();
     }
 
-    private static String requestDigest(BookingRequest request) {
+    private String requestDigest(BookingRequest request) {
         try {
             var buffer = new ByteArrayOutputStream();
             try (var out = new DataOutputStream(buffer)) {
@@ -177,6 +179,11 @@ class VerifiedBookingService {
                 if (request.getCancellationPolicyVersion() != null && request.getCancellationPolicyVersion() != 1) {
                     out.writeUTF("policy-version");
                     out.writeLong(request.getCancellationPolicyVersion());
+                }
+                String quote = quotes.intentFingerprint(request.getQuoteToken());
+                if (quote != null) {
+                    out.writeUTF("agreed-price");
+                    out.writeUTF(quote);
                 }
             }
             return GuestCodeCrypto.hash(java.util.Base64.getEncoder().encodeToString(buffer.toByteArray()));

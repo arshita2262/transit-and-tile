@@ -46,9 +46,11 @@ public class AdminCatalogService {
     private final AuditWriter audit;
     private final Clock clock;
     private final InventoryStore stock;
+    private final com.transitandtile.pricing.PricingBounds pricing;
 
-    AdminCatalogService(JdbcTemplate jdbc,ObjectMapper json,AuditWriter audit,Clock clock,InventoryStore stock) {
+    AdminCatalogService(JdbcTemplate jdbc,ObjectMapper json,AuditWriter audit,Clock clock,InventoryStore stock,com.transitandtile.pricing.PricingBounds pricing) {
         this.jdbc=jdbc;this.json=json;this.audit=audit;this.clock=clock;this.stock=stock;
+        this.pricing=pricing;
     }
 
     @Transactional(readOnly=true)
@@ -145,6 +147,7 @@ public class AdminCatalogService {
         if(form.initialUnits()!=null&&form.initialUnits()!=before.initialUnits())
             throw AdminErrors.invalid("Change dated inventory in the capacity calendar.");
         ensureUnique(hotelId,form.name(),id);
+        pricing.checkBase(id,form.nightlyPrice());
         boolean active=form.active()==null?before.active():form.active();
         if(!active&&before.active()&&count("SELECT COUNT(*) FROM hotel WHERE hotel_id=? AND active=TRUE",hotelId)>0
                 &&count("SELECT COUNT(*) FROM room_type WHERE hotel_id=? AND room_type_id<>? AND active=TRUE",hotelId,id)==0)

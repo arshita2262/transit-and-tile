@@ -11,6 +11,10 @@ import java.time.OffsetDateTime;
  * Never exposes JPA entities directly.
  */
 public class BookingResponse {
+    private com.transitandtile.pricing.PriceEngine.Breakdown priceBreakdown;
+    public com.transitandtile.pricing.PriceEngine.Breakdown getPriceBreakdown() { return priceBreakdown; }
+    public void setPriceBreakdown(com.transitandtile.pricing.PriceEngine.Breakdown value) { priceBreakdown = value; }
+
     private int version;
     private long cancellationPolicyVersion = 1;
     private BigDecimal cancellationFee;

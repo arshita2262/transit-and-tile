@@ -17,6 +17,9 @@ import com.transitandtile.exception.RoomNotAvailableException;
 import com.transitandtile.repository.BookingRepository;
 import com.transitandtile.repository.RoomTypeRepository;
 import com.transitandtile.stay.PolicyVersion;
+import com.transitandtile.pricing.PriceEngine;
+import com.transitandtile.pricing.PriceStore;
+import com.transitandtile.pricing.QuoteService;
 import com.transitandtile.stay.StayStore;
 import com.transitandtile.stay.TransitionService;
 import org.slf4j.Logger;
@@ -57,18 +60,21 @@ public class BookingService {
     private final StayDateRules dates;
     private final StayStore stays;
     private final TransitionService transitions;
+    private final QuoteService quotes;
+    private final PriceStore prices;
 
     // Legacy standalone service tests have no persistent stay store.
     BookingService(RoomTypeRepository roomTypeRepository, BookingRepository bookingRepository,
                    BookingReferenceGenerator referenceGenerator, RoomInventory roomInventory,
                    CancellationPolicy cancellationPolicy, StayDateRules dates) {
-        this(roomTypeRepository, bookingRepository, referenceGenerator, roomInventory, cancellationPolicy, dates, null, null);
+        this(roomTypeRepository, bookingRepository, referenceGenerator, roomInventory, cancellationPolicy, dates, null, null, null, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public BookingService(RoomTypeRepository roomTypeRepository, BookingRepository bookingRepository,
                           BookingReferenceGenerator referenceGenerator, RoomInventory roomInventory,
-                          CancellationPolicy cancellationPolicy, StayDateRules dates, StayStore stays, TransitionService transitions) {
+                          CancellationPolicy cancellationPolicy, StayDateRules dates, StayStore stays, TransitionService transitions,
+                          QuoteService quotes, PriceStore prices) {
         this.roomTypeRepository = roomTypeRepository;
         this.bookingRepository = bookingRepository;
         this.referenceGenerator = referenceGenerator;
@@ -77,6 +83,8 @@ public class BookingService {
         this.dates = dates;
         this.stays = stays;
         this.transitions = transitions;
+        this.quotes = quotes;
+        this.prices = prices;
     }
 
     /**
@@ -124,11 +132,6 @@ public class BookingService {
                     "This room category accommodates at most " + roomType.getCapacity() + " guests.");
         }
 
-        Long acceptedPolicy = request.getCancellationPolicyVersion();
-        if ((acceptedPolicy == null && roomType.getCancellationPolicyId() != 1)
-                || (acceptedPolicy != null && acceptedPolicy != roomType.getCancellationPolicyId()))
-            throw new BookingConflictException("The cancellation terms changed. Review this room again before booking.");
-
         // Recheck availability while holding the lock.
         var tightest = roomInventory.tightest(roomType, request.getCheckIn(), request.getCheckOut());
         if (tightest.free() < 1) {
@@ -137,7 +140,18 @@ public class BookingService {
 
         long nights = ChronoUnit.DAYS.between(request.getCheckIn(), request.getCheckOut());
         BigDecimal pricePerNight = roomType.getPricePerNight().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal totalAmount = pricePerNight.multiply(BigDecimal.valueOf(nights)).setScale(2, RoundingMode.HALF_UP);
+        PriceEngine.Breakdown priced = null;
+        if (quotes != null) {
+            priced = key == null ? quotes.preview(roomType, request.getCheckIn(), request.getCheckOut())
+                    : quotes.validateAccepted(roomType, request.getCheckIn(), request.getCheckOut(), guests, request.getQuoteToken());
+        }
+        Long acceptedPolicy = request.getCancellationPolicyVersion();
+        if ((acceptedPolicy == null && roomType.getCancellationPolicyId() != 1)
+                || (acceptedPolicy != null && acceptedPolicy != roomType.getCancellationPolicyId()))
+            throw new BookingConflictException("The cancellation terms changed. Review this room again before booking.");
+
+        BigDecimal totalAmount = priced == null ? pricePerNight.multiply(BigDecimal.valueOf(nights)).setScale(2, RoundingMode.HALF_UP)
+                : priced.total();
 
         String normalizedEmail = request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
 
@@ -152,6 +166,7 @@ public class BookingService {
             booking = bookingRepository.saveAndFlush(booking);
         }
 
+        if (prices != null && priced != null) prices.freeze(booking.getId(),priced);
         if (transitions != null) transitions.confirmed(booking);
         log.info("Booking created");
 
@@ -305,6 +320,9 @@ public class BookingService {
         response.setStayTerms(booking.getGuestCount(), terms == null ? null : terms.timeZone(),
                 terms == null ? null : terms.checkInTime(), terms == null ? null : terms.checkOutTime(),
                 terms != null && terms.reconstructed());
+        if (prices != null && booking.getId() != null) {
+            response.setPriceBreakdown(prices.saved(booking.getId(), (int)nights, booking.getTotalAmount()));
+        }
         response.setLifecycle(booking.getEventVersion(), booking.getCancellationPolicyId(),
                 booking.getCancellationFee(), booking.getCancellationReason(), booking.getCancelledAt());
         return response;

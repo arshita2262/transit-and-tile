@@ -10,5 +10,5 @@ public record RoomOffer(long id, String name, String description, int capacity, 
         boolean partyFits, DatedAvailability availability, String cancellationPolicy, long cancellationPolicyVersion) {
     public record Photo(String url, String alt) {}
     public record DatedAvailability(LocalDate checkIn, LocalDate checkOut, long nights, int availableRooms,
-            boolean bookable, BigDecimal estimatedTotalPrice, boolean freeCancellation, OffsetDateTime cancellationDeadline, String timeZone) {}
+            boolean bookable, BigDecimal estimatedTotalPrice, boolean freeCancellation, OffsetDateTime cancellationDeadline, String timeZone, com.transitandtile.pricing.PriceEngine.Breakdown priceBreakdown, boolean priceUnavailable) {}
 }

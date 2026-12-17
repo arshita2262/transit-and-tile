@@ -41,6 +41,23 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(409).body(failure.data());
     }
 
+    record QuoteConflict(int status,String code,String message,com.transitandtile.pricing.QuoteService.Quote quote) {}
+    @ExceptionHandler(com.transitandtile.pricing.QuoteService.Changed.class)
+    public ResponseEntity<QuoteConflict> handleRequote(com.transitandtile.pricing.QuoteService.Changed failure) {
+        return ResponseEntity.status(409).cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(new QuoteConflict(409,"PRICE_QUOTE_REVIEW",failure.getMessage(),failure.quote()));
+    }
+
+    @ExceptionHandler(com.transitandtile.pricing.PriceEngine.InvalidCoupon.class)
+    public ResponseEntity<ErrorResponse> handleUnavailableCoupon(com.transitandtile.pricing.PriceEngine.InvalidCoupon failure) {
+        return ResponseEntity.unprocessableEntity().body(new ErrorResponse(422,"COUPON_UNAVAILABLE",failure.getMessage()));
+    }
+
+    @ExceptionHandler(com.transitandtile.pricing.PriceEngine.InvalidAmount.class)
+    public ResponseEntity<ErrorResponse> handleUnrepresentablePrice(com.transitandtile.pricing.PriceEngine.InvalidAmount failure) {
+        return ResponseEntity.status(409).body(new ErrorResponse(409,"PRICE_UNAVAILABLE",failure.getMessage()));
+    }
+
     @ExceptionHandler(BookingConflictException.class)
     public ResponseEntity<ErrorResponse> handleBookingConflict(BookingConflictException ex) {
         log.warn("Booking conflict: {}", ex.getMessage());

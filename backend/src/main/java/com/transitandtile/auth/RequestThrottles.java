@@ -9,13 +9,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Single-instance bounded limiter. Use a shared store before adding replicas. */
 @Component
-class RequestThrottles {
+public class RequestThrottles {
     private record Window(long start, int count) {}
     private final Clock clock;
     private final Map<String, Window> windows = new LinkedHashMap<>();
     RequestThrottles(Clock clock) { this.clock = clock; }
 
-    synchronized void use(String key, int maximum, long seconds) {
+    public synchronized void use(String key, int maximum, long seconds) {
         long now = clock.instant().getEpochSecond();
         Window previous = windows.get(key);
         if (previous == null || now >= previous.start + seconds) {

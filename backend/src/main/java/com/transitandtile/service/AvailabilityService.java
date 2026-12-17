@@ -25,14 +25,22 @@ public class AvailabilityService {
     private final RoomTypeRepository roomTypeRepository;
     private final RoomInventory roomInventory;
     private final StayDateRules dates;
+    private final com.transitandtile.pricing.QuoteService quotes;
 
+    AvailabilityService(HotelRepository hotelRepository,RoomTypeRepository roomTypeRepository,
+                        RoomInventory roomInventory,StayDateRules dates) {
+        this(hotelRepository,roomTypeRepository,roomInventory,dates,null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public AvailabilityService(HotelRepository hotelRepository,
                                RoomTypeRepository roomTypeRepository,
-                               RoomInventory roomInventory, StayDateRules dates) {
+                               RoomInventory roomInventory, StayDateRules dates, com.transitandtile.pricing.QuoteService quotes) {
         this.hotelRepository = hotelRepository;
         this.roomTypeRepository = roomTypeRepository;
         this.roomInventory = roomInventory;
         this.dates = dates;
+        this.quotes = quotes;
     }
 
     /**
@@ -71,7 +79,8 @@ public class AvailabilityService {
         String status = isAvailable ? "Available" : "Sold Out";
 
         BigDecimal pricePerNight = roomType.getPricePerNight();
-        BigDecimal estimatedTotalPrice = pricePerNight
+        var priced=quotes==null?null:quotes.preview(roomType,checkIn,checkOut);
+        BigDecimal estimatedTotalPrice = priced!=null?priced.total():pricePerNight
                 .multiply(BigDecimal.valueOf(nights))
                 .setScale(2, RoundingMode.HALF_UP);
 
@@ -92,6 +101,7 @@ public class AvailabilityService {
                 pricePerNight,
                 estimatedTotalPrice
         );
+        response.setPriceBreakdown(priced);
         response.setBlockedRooms(tightest.blocked());
         return response;
     }
