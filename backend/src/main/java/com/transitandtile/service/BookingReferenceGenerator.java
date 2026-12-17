@@ -47,8 +47,9 @@ public class BookingReferenceGenerator {
      */
     public String generate(String hotelLocation) {
         String destCode = resolveDestinationCode(hotelLocation);
-        int suffix = 1000 + RANDOM.nextInt(9000); // 1000–9999
-        return "TT-" + destCode + "-" + suffix;
+        byte[] entropy = new byte[10];
+        RANDOM.nextBytes(entropy);
+        return "TT-" + destCode + "-" + java.util.HexFormat.of().withUpperCase().formatHex(entropy);
     }
 
     private String resolveDestinationCode(String location) {

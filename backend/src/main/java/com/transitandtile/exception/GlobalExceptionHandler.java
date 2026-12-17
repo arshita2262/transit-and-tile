@@ -102,7 +102,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex) {
-        log.warn("Parameter type mismatch: {} = {}", ex.getName(), ex.getValue());
+        log.warn("Parameter type mismatch");
         String msg = String.format("Invalid value for parameter '%s'. Expected format: YYYY-MM-DD for dates.", ex.getName());
         ErrorResponse error = new ErrorResponse(
             HttpStatus.BAD_REQUEST.value(),
@@ -125,7 +125,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
-        log.warn("Malformed JSON request: {}", ex.getMessage());
+        log.warn("Malformed JSON request");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.BAD_REQUEST.value(),
             "INVALID_REQUEST_BODY",
@@ -150,9 +150,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        var status = ex.getStatusCode();
+        return ResponseEntity.status(status).body(new ErrorResponse(status.value(),
+                status.value() == 429 ? "RATE_LIMIT" : "REQUEST_REJECTED", ex.getReason()));
+    }
+
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleStaleWrite() {
+        return ResponseEntity.status(409).body(new ErrorResponse(409, "STALE_WRITE",
+                "This record changed. Reload and try again."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
-        log.error("Unhandled exception: ", ex);
+        log.error("Unhandled server error: {}", ex.getClass().getSimpleName());
         ErrorResponse error = new ErrorResponse(
             HttpStatus.INTERNAL_SERVER_ERROR.value(),
             "INTERNAL_SERVER_ERROR",

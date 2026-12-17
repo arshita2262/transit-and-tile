@@ -33,7 +33,7 @@ public class StringListJsonConverter implements AttributeConverter<List<String>,
         try {
             return objectMapper.writeValueAsString(attribute);
         } catch (JsonProcessingException e) {
-            log.error("Failed to convert list to JSON string: {}", attribute, e);
+            log.error("Failed to convert catalog list to JSON");
             throw new IllegalArgumentException("Error converting list to JSON", e);
         }
     }
@@ -46,7 +46,7 @@ public class StringListJsonConverter implements AttributeConverter<List<String>,
         try {
             return objectMapper.readValue(dbData, TYPE_REF);
         } catch (IOException e) {
-            log.error("Failed to parse JSON string from database: {}", dbData, e);
+            log.error("Failed to parse catalog list");
             return Collections.emptyList();
         }
     }

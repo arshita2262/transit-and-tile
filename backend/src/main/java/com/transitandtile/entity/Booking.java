@@ -58,6 +58,24 @@ public class Booking {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "user_id")
+    private Long ownerId;
+
+    @Column(name = "request_key", length = 64)
+    private String requestKey;
+
+    @Column(name = "request_hash", length = 64)
+    private String requestHash;
+
+    public Long getOwnerId() { return ownerId; }
+    public String getRequestHash() { return requestHash; }
+
+    public void setAccessMetadata(Long owner, String key, String digest) {
+        this.ownerId = owner;
+        this.requestKey = key;
+        this.requestHash = digest;
+    }
+
     public Booking() {
     }
 

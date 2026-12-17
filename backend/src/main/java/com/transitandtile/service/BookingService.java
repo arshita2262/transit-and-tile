@@ -83,6 +83,16 @@ public class BookingService {
      */
     @Transactional
     public BookingResponse createBooking(BookingRequest request) {
+        return create(request, null, null, null);
+    }
+
+    /** A single attempt. A failed flush is never reused by the HTTP booking flow. */
+    @Transactional
+    public BookingResponse createScopedBooking(BookingRequest request, Long owner, String key, String hash) {
+        return create(request, owner, key, hash);
+    }
+
+    private BookingResponse create(BookingRequest request, Long owner, String key, String hash) {
         validateDates(request.getCheckIn(), request.getCheckOut());
 
         // Acquire pessimistic write lock on the room type row.
@@ -109,12 +119,18 @@ public class BookingService {
 
         String normalizedEmail = request.getEmail().trim().toLowerCase();
 
-        Booking booking = persistBookingWithRetry(
-                roomType, request, normalizedEmail, pricePerNight, totalAmount, hotel.getLocation()
-        );
+        Booking booking;
+        if (key == null) {
+            booking = persistBookingWithRetry(roomType, request, normalizedEmail, pricePerNight, totalAmount,
+                    hotel.getLocation());
+        } else {
+            booking = draft(roomType, request, normalizedEmail, pricePerNight, totalAmount,
+                    referenceGenerator.generate(hotel.getLocation()));
+            booking.setAccessMetadata(owner, key, hash);
+            booking = bookingRepository.saveAndFlush(booking);
+        }
 
-        log.info("Booking created: reference={}, hotel={}, roomType={}, nights={}, total={}",
-                booking.getBookingReference(), hotel.getName(), roomType.getRoomName(), nights, totalAmount);
+        log.info("Booking created");
 
         return toResponse(booking, hotel, roomType, nights);
     }
@@ -160,6 +176,11 @@ public class BookingService {
                 reference.trim(), normalizedEmail
         ).orElseThrow(BookingNotFoundException::new);
 
+        return cancelAuthorized(booking);
+    }
+
+    /** Called from the verified booking transaction, after locking and checking ownership. */
+    public BookingResponse cancelAuthorized(Booking booking) {
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             throw new BookingConflictException("Booking is already cancelled.");
         }
@@ -175,7 +196,7 @@ public class BookingService {
         Booking updated = bookingRepository.save(booking);
         long nights = ChronoUnit.DAYS.between(updated.getCheckIn(), updated.getCheckOut());
 
-        log.info("Booking cancelled: reference={}", reference);
+        log.info("Booking cancelled");
         return toResponse(updated, hotel, roomType, nights);
     }
 
@@ -188,19 +209,7 @@ public class BookingService {
                                             BigDecimal totalAmount, String hotelLocation) {
         for (int attempt = 1; attempt <= MAX_REFERENCE_RETRIES; attempt++) {
             String reference = referenceGenerator.generate(hotelLocation);
-            Booking booking = new Booking(
-                    roomType,
-                    reference,
-                    request.getCustomerName().trim(),
-                    normalizedEmail,
-                    request.getPhone().trim(),
-                    request.getCheckIn(),
-                    request.getCheckOut(),
-                    pricePerNight,
-                    totalAmount,
-                    BookingStatus.CONFIRMED,
-                    LocalDateTime.now(LOCAL_ZONE)
-            );
+            Booking booking = draft(roomType, request, normalizedEmail, pricePerNight, totalAmount, reference);
             try {
                 return bookingRepository.saveAndFlush(booking);
             } catch (DataIntegrityViolationException e) {
@@ -210,8 +219,7 @@ public class BookingService {
                     throw new RoomNotAvailableException(
                             "Could not generate a unique booking reference. Please try again.");
                 }
-                log.warn("Booking reference collision on attempt {} (reference={}), retrying...",
-                        attempt, reference);
+                log.warn("Booking reference retry {}", attempt);
             }
         }
         // Unreachable, but satisfies compiler
@@ -222,6 +230,17 @@ public class BookingService {
      * Maps a Booking entity plus its associated hotel and room to a BookingResponse DTO.
      * Never returns JPA entities to the controller.
      */
+    private Booking draft(RoomType roomType, BookingRequest request, String email,
+            BigDecimal price, BigDecimal total, String reference) {
+        return new Booking(roomType, reference, request.getCustomerName().trim(), email, request.getPhone().trim(),
+                request.getCheckIn(), request.getCheckOut(), price, total, BookingStatus.CONFIRMED, LocalDateTime.now(LOCAL_ZONE));
+    }
+
+    public BookingResponse snapshot(Booking booking) {
+        RoomType room = booking.getRoomType();
+        return toResponse(booking, room.getHotel(), room, ChronoUnit.DAYS.between(booking.getCheckIn(), booking.getCheckOut()));
+    }
+
     private BookingResponse toResponse(Booking booking, Hotel hotel, RoomType roomType, long nights) {
         BookingResponse response = new BookingResponse(
                 booking.getBookingReference(),

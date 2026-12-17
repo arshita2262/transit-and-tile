@@ -21,6 +21,25 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
      * Find booking by unique reference code.
      */
     Optional<Booking> findByBookingReference(String bookingReference);
+    Optional<Booking> findByRequestKey(String requestKey);
+    Optional<Booking> findByBookingReferenceAndOwnerIdIsNull(String reference);
+
+    @Query("""
+        SELECT b FROM Booking b WHERE b.ownerId = :owner
+        AND (:bucket = 'all'
+         OR (:bucket = 'cancelled' AND b.status = :cancelled)
+         OR (:bucket = 'upcoming' AND b.status = :confirmed AND b.checkOut > :today)
+         OR (:bucket = 'past' AND b.status = :confirmed AND b.checkOut <= :today))
+        """)
+    org.springframework.data.domain.Page<Booking> findOwnerHistory(
+        @Param("owner") Long owner, @Param("bucket") String bucket, @Param("today") LocalDate today,
+        @Param("confirmed") BookingStatus confirmed, @Param("cancelled") BookingStatus cancelled,
+        org.springframework.data.domain.Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Booking b WHERE b.bookingReference = :reference")
+    Optional<Booking> findByReferenceWithLock(@Param("reference") String reference);
+
 
     /**
      * Find booking by reference and case-insensitive email for secure verification.
