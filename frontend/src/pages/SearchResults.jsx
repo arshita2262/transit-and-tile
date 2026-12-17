@@ -47,7 +47,7 @@ export default function SearchResults() {
             try {
               const comparison = await getRoomOffers(h.id, checkInParam, checkOutParam);
               const available = comparison.rooms.filter((room) => room.availability?.bookable);
-              const offered = [...(available.length ? available : comparison.rooms)].sort((a, b) => a.pricePerNight - b.pricePerNight)[0];
+              const offered = [...(available.length ? available : comparison.rooms)].sort((a, b) => (a.availability?.estimatedTotalPrice ?? a.pricePerNight) - (b.availability?.estimatedTotalPrice ?? b.pricePerNight))[0];
               availMap[h.id] = { available: available.length > 0, categoryCount: available.length, offered };
             } catch {
               availMap[h.id] = { unknown: true };

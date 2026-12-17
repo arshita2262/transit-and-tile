@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import PriceBreakdown from '../features/pricing/PriceBreakdown';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { createBooking } from '../services/api';
+import { createBooking, quoteStay } from '../services/api';
 import { useSession } from '../features/account/SessionContext';
 import { formatCurrency, formatDateDisplay, formatCancellationDeadline } from '../utils/dateUtils';
 
@@ -19,17 +20,9 @@ export default function BookingDetails({ onBookingChange }) {
     hotelLocation = 'India',
     roomTypeId,
     roomName = 'Deluxe Suite',
-    pricePerNight = 0,
     checkIn = '',
     checkOut = '',
-    nights = 1,
-    estimatedTotal = 0,
-    cancellationPolicy,
-    cancellationPolicyVersion,
     partySize,
-    cancellationDeadline,
-    freeCancellation,
-    propertyTimeZone,
   } = bookingState;
 
   // Form State
@@ -39,6 +32,31 @@ export default function BookingDetails({ onBookingChange }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [couponDraft,setCouponDraft] = useState('');
+  const [selection,setSelection] = useState({ coupon:'', revision:0 });
+  const [review,setReview] = useState(null);
+  const requestKey = JSON.stringify([roomTypeId, checkIn, checkOut, partySize, selection.coupon, selection.revision]);
+  const quote = review?.requestKey === requestKey ? review.quote : null;
+  const quoteError = review?.requestKey === requestKey ? review.error : null;
+  const terms = quote?.terms;
+  const couponChanged = couponDraft.trim().toUpperCase() !== (quote?.coupon || '');
+
+  useEffect(() => {
+    if (!ready || !roomTypeId || !checkIn || !checkOut) return;
+    let current = true;
+    quoteStay({ roomTypeId, checkIn, checkOut, partySize, coupon:selection.coupon || null }).then((quote) => {
+      if(current) setReview({ requestKey, quote });
+    }).catch((failure) => {
+      if(current) setReview({ requestKey, error:failure.message });
+    });
+    return () => { current=false; };
+  },[ready,roomTypeId,checkIn,checkOut,partySize,selection.coupon,requestKey]);
+
+  const requestQuote = () => {
+    setServerError('');
+    setSelection((last)=>({ coupon:couponDraft.trim().toUpperCase(),revision:last.revision+1 }));
+  };
+
 
   // If user navigated directly without selecting a hotel/room, prompt them
   if (!roomTypeId || !checkIn || !checkOut) {
@@ -86,7 +104,7 @@ export default function BookingDetails({ onBookingChange }) {
     e.preventDefault();
     setServerError('');
 
-    if (!validateForm()) return;
+    if (!quote || couponChanged || !validateForm()) return;
 
     try {
       setIsSubmitting(true);
@@ -98,12 +116,15 @@ export default function BookingDetails({ onBookingChange }) {
         phone: phone.trim(),
         checkIn,
         checkOut,
-        ...(cancellationPolicyVersion == null ? {} : { cancellationPolicyVersion }),
+        cancellationPolicyVersion: terms.policyVersion,
+        quoteToken: quote.token,
         ...(partySize == null ? {} : { partySize }),
       };
 
       // The server owns booking prices and inventory; the same unchanged intent can be retried.
-      const signature = JSON.stringify(payload);
+      // A refreshed or changed quote must not quietly create a second booking after a lost response.
+      const signature = JSON.stringify({ roomTypeId,checkIn,checkOut,partySize,
+        customerName:payload.customerName,email:payload.email,phone:payload.phone });
       if (!intent.current || intent.current.signature !== signature) {
         intent.current = {
           signature,
@@ -117,6 +138,12 @@ export default function BookingDetails({ onBookingChange }) {
       onBookingChange(response);
       navigate('/confirmation', { replace: true });
     } catch (err) {
+      if (err.code === 'PRICE_QUOTE_REVIEW') {
+        if (err.body?.quote) {
+          setReview({ requestKey, quote:err.body.quote });
+          setCouponDraft(err.body.quote.coupon || '');
+        } else { setReview({ requestKey, error:err.message }); }
+      }
       if (err.fieldErrors && err.fieldErrors.length > 0) {
         setServerError(err.fieldErrors.join(', '));
       } else {
@@ -234,21 +261,35 @@ export default function BookingDetails({ onBookingChange }) {
                   )}
                 </div>
 
-                <div className="p-3 bg-light rounded border mb-4">
-                  <div className="d-flex align-items-center gap-2 mb-1">
-                    <span className="text-primary fs-5">✓</span>
-                    <strong className="small">Pessimistic Inventory Guarantee</strong>
+                <div className="p-3 bg-light rounded border mb-3">
+                  <label className="form-label small fw-semibold" htmlFor="checkoutCoupon">Coupon code (optional)</label>
+                  <div className="input-group">
+                    <input id="checkoutCoupon" className="form-control" maxLength={32} value={couponDraft}
+                      onChange={(e)=>setCouponDraft(e.currentTarget.value)} disabled={isSubmitting} />
+                    <button type="button" className="btn btn-tt-outline" disabled={isSubmitting} onClick={requestQuote}>
+                      {couponDraft.trim() ? 'Apply code' : 'Refresh quote'}
+                    </button>
                   </div>
-                  <p className="text-muted small mb-0">
-                    When you click confirm, the backend locks the room inventory row and verifies confirmed availability before completing your reservation.
-                  </p>
+                  {quoteError && <p className="small text-danger mb-0 mt-2" role="alert">{quoteError}</p>}
+                  {quote?.coupon && <p className="small mb-0 mt-2">Applied: {quote.coupon}</p>}
+                  <p className="text-muted small mb-0 mt-2">Quotes last 10 minutes and don’t hold a room. No payment is collected.</p>
                 </div>
+
+                {quote ? <div className="mb-3" aria-live="polite">
+                  <PriceBreakdown price={quote.price} title="Reviewed price" />
+                  <p className="small text-muted mt-2">Valid until {formatCancellationDeadline(quote.expiresAt, terms.timeZone)}.</p>
+                </div> : !quoteError && <p role="status">Getting your price quote…</p>}
+                {terms?.cancellationPolicy && (
+                  <p className="text-center text-muted small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
+                    {terms.cancellationPolicy}
+                  </p>
+                )}
 
                 {/* Submit Action */}
                 <button
                   type="submit"
                   className="btn btn-tt-primary w-100 py-3 fw-bold fs-6"
-                  disabled={isSubmitting || !ready}
+                  disabled={isSubmitting || !ready || !quote || couponChanged}
                 >
                   {isSubmitting ? (
                     <>
@@ -256,15 +297,11 @@ export default function BookingDetails({ onBookingChange }) {
                       Confirming Room & Generating Postcard...
                     </>
                   ) : (
-                    `Confirm Reservation • ${formatCurrency(estimatedTotal)}`
+                    quote && !couponChanged ? `Confirm Reservation • ${formatCurrency(quote.price.total)}`
+                      : 'Confirm Reservation (quote required)'
                   )}
                 </button>
 
-                {cancellationPolicy && (
-                  <p className="text-center text-muted small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
-                    {cancellationPolicy}
-                  </p>
-                )}
               </form>
             </div>
           </div>
@@ -275,15 +312,15 @@ export default function BookingDetails({ onBookingChange }) {
               <h5 className="fw-bold mb-3 border-bottom pb-2">Stay Summary</h5>
 
               <div className="mb-3">
-                <h6 className="fw-bold text-dark mb-1">{hotelName}</h6>
+                <h6 className="fw-bold text-dark mb-1">{terms?.hotelName || hotelName}</h6>
                 <p className="text-muted small mb-2">📍 {hotelLocation}</p>
                 <span className="badge bg-light text-dark border">
-                  Room: {roomName}
+                  Room: {terms?.roomName || roomName}
                 </span>
                 {partySize != null && <p className="small mt-2 mb-0">1 room for {partySize} {partySize === 1 ? 'guest' : 'guests'}</p>}
-                {cancellationDeadline && <p className="small mt-1 text-muted">{freeCancellation
-                  ? `Free cancellation through ${formatCancellationDeadline(cancellationDeadline, propertyTimeZone)}.`
-                  : 'Online free cancellation is no longer available for these dates.'}</p>}
+                {terms?.cancellationDeadline && <p className="small mt-1 text-muted">
+                  Cancellation cutoff: {formatCancellationDeadline(terms.cancellationDeadline, terms.timeZone)}.
+                </p>}
               </div>
 
               <div className="p-3 bg-light rounded border mb-3">
@@ -299,24 +336,7 @@ export default function BookingDetails({ onBookingChange }) {
                 </div>
               </div>
 
-              <div className="mb-3">
-                <div className="d-flex justify-content-between text-muted small mb-2">
-                  <span>Stay Length</span>
-                  <span className="fw-semibold text-dark">{nights} {nights === 1 ? 'Night' : 'Nights'}</span>
-                </div>
-                <div className="d-flex justify-content-between text-muted small mb-2">
-                  <span>{formatCurrency(pricePerNight)} &times; {nights} {nights === 1 ? 'night' : 'nights'}</span>
-                  <span>{formatCurrency(pricePerNight * nights)}</span>
-                </div>
-                <div className="d-flex justify-content-between text-muted small mb-2">
-                  <span>Payment</span>
-                  <span>No payment in this demo</span>
-                </div>
-                <div className="d-flex justify-content-between fw-bold pt-2 border-top text-dark fs-5">
-                  <span>Estimated Total</span>
-                  <span className="text-primary">{formatCurrency(estimatedTotal)}</span>
-                </div>
-              </div>
+
 
               <div className="alert alert-info py-2 px-3 small mb-0" style={{ fontSize: '0.75rem' }}>
                 ℹ️ <strong>Server-Authoritative Pricing:</strong> The final total is computed directly on the backend using database rates at transaction commit.

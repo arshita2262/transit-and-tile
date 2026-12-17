@@ -1,3 +1,4 @@
+import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useState } from 'react';
 import { statusLabel } from '../features/stay/stayLabels';
 import { Link } from 'react-router-dom';
@@ -274,7 +275,8 @@ export default function BookingConfirmation({ booking }) {
 
       drawRow('Check-in:', formatDateDisplay(booking.checkIn), priceY);
       drawRow('Check-out:', formatDateDisplay(booking.checkOut), priceY + 18);
-      drawRow('Night Rate:', formatCurrency(booking.pricePerNight), priceY + 36);
+      drawRow(booking.priceBreakdown?.legacy ? 'Price record:' : 'Accommodation:',
+        booking.priceBreakdown?.legacy || !booking.priceBreakdown ? 'Saved total only' : formatCurrency(booking.priceBreakdown.accommodation), priceY + 36);
 
       ctx.strokeStyle = '#c8b89a';
       ctx.beginPath();
@@ -464,8 +466,8 @@ export default function BookingConfirmation({ booking }) {
                           <span className="fw-semibold" style={{ color: '#1e293b' }}>{formatDateDisplay(booking.checkOut)}</span>
                         </div>
                         <div className="tt-postcard-price-row">
-                          <span>Night Rate</span>
-                          <span>{formatCurrency(booking.pricePerNight)}</span>
+                          <span>Accommodation</span>
+                          <span>{booking.priceBreakdown?.accommodation == null ? "Saved total only" : formatCurrency(booking.priceBreakdown.accommodation)}</span>
                         </div>
                         <div className="tt-postcard-price-row total">
                           <span>Booking Total</span>
@@ -505,6 +507,7 @@ export default function BookingConfirmation({ booking }) {
                     </p>
                   )}
                 </div>
+                <PriceBreakdown price={booking.priceBreakdown} title="Saved booking price" />
                 <div className="p-3 bg-light rounded border text-muted small">
                   Use <strong>Manage booking</strong> below to see your reservation and cancellation options.
                 </div>

@@ -1,3 +1,4 @@
+import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { getHotelDetails, getRoomOffers } from '../services/api';
@@ -52,7 +53,8 @@ export default function HotelDetails() {
 
   const dateError = !checkIn || !checkOut ? 'Choose both stay dates.'
     : checkIn < today ? 'Check-in cannot be in the past.'
-    : checkOut <= checkIn ? 'Check-out must be after check-in.'
+        : checkOut <= checkIn ? 'Check-out must be after check-in.'
+    : (Date.parse(checkOut)-Date.parse(checkIn))/86400000 > 366 ? 'Choose a stay of at most 366 nights.'
     : !Number.isInteger(guests) || guests < 1 || guests > 30 ? 'Choose between 1 and 30 guests.' : '';
   const criteriaKey = `${hotelId}|${checkIn}|${checkOut}|${guests}|${retried}`;
   useEffect(() => {
@@ -282,10 +284,13 @@ export default function HotelDetails() {
               {chosen && checked && <div className="bg-light p-3 rounded mb-3 border" aria-live="polite">
                 <strong>{chosen.name}</strong>
                 <div className="d-flex justify-content-between gap-2 small mt-2">
-                  <span>{formatCurrency(chosen.pricePerNight)} × {checked.nights} {checked.nights === 1 ? 'night' : 'nights'}</span>
-                  <strong>{formatCurrency(checked.estimatedTotalPrice)}</strong>
+                  <span>One room for {checked.nights} {checked.nights === 1 ? "night" : "nights"}</span>
+                  <strong>{checked.priceUnavailable ? "Price unavailable" : formatCurrency(checked.estimatedTotalPrice)}</strong>
                 </div>
-                <div className="small text-muted mt-1">Estimated total for one room. No payment collected.</div>
+                <div className="small text-muted mt-1">Estimated total. No payment collected.</div>
+                <details className="small mt-2" hidden={checked.priceUnavailable}><summary>See estimated nightly pricing</summary>
+                  <PriceBreakdown price={checked.priceBreakdown} title="Estimated price breakdown" />
+                </details>
                 <div className="small mt-2">{checked.freeCancellation
                   ? `Free cancellation through ${formatCancellationDeadline(checked.cancellationDeadline, checked.timeZone)}.`
                   : checked.cancellationDeadline ? 'Online free cancellation is no longer available for these dates.' : chosen.cancellationPolicy}</div>
@@ -293,7 +298,7 @@ export default function HotelDetails() {
               <button type="button" className="btn btn-tt-primary w-100 py-2 fs-6" disabled={!checked?.bookable}
                 onClick={handleProceedToBooking}>
                 {checkingAvailability ? 'Checking room categories…' : checked?.bookable ? 'Reserve Stay →'
-                  : chosen && !chosen.partyFits ? 'Choose a room that fits' : chosen ? 'Selected room unavailable' : 'Choose dates to reserve'}
+                  : chosen && !chosen.partyFits ? 'Choose a room that fits' : checked?.priceUnavailable ? 'Price unavailable' : chosen ? 'Selected room unavailable' : 'Choose dates to reserve'}
               </button>
 
               <div className="text-center mt-3">

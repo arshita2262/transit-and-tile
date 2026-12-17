@@ -83,7 +83,9 @@ export default function HotelCard({
 
             <div className="d-flex justify-content-between align-items-end pt-2 border-top">
               <div>
-                <span className="text-muted small d-block">{availability?.available ? 'Available from / night' : 'Base rate / night'}</span>
+                <span className="text-muted small d-block">Base rate / night</span>
+                {availability?.offered?.availability?.estimatedTotalPrice != null &&
+                  <div className="small text-muted">{formatCurrency(availability.offered.availability.estimatedTotalPrice)} estimated for your dates</div>}
                 <span className="h4 fw-bold text-dark mb-0">
                   {hotel.pricePerNight == null && !availability?.offered ? '—' : formatCurrency(availability?.offered?.pricePerNight ?? hotel.pricePerNight)}
                 </span>
@@ -134,6 +136,9 @@ export default function HotelCard({
               {hotel.pricePerNight == null && !availability?.offered ? '—' : formatCurrency(availability?.offered?.pricePerNight ?? hotel.pricePerNight)}
             </span>
             <span className="text-muted small"> / night</span>
+            {availability?.offered?.availability?.estimatedTotalPrice != null &&
+              <div className="small text-muted">{formatCurrency(availability.offered.availability.estimatedTotalPrice)} estimated for your dates</div>}
+
           </div>
           <Link to={detailsUrl} className="btn btn-sm btn-tt-outline">
             Details

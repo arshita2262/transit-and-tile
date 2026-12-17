@@ -1,3 +1,4 @@
+import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import Timeline from '../features/stay/Timeline';
@@ -239,17 +240,8 @@ export default function MyBookings({ booking, onBookingChange }) {
                 </div>
               </div>
 
-              {/* Pricing Breakdown */}
-              <div className="d-flex justify-content-between align-items-center pt-2 border-top mb-4">
-                <div>
-                  <span className="text-muted small d-block">Historical Rate Locked:</span>
-                  <span className="text-muted small">{formatCurrency(booking.pricePerNight)} &times; {booking.nights} nights</span>
-                </div>
-                <div className="text-end">
-                  <span className="text-muted small d-block">Total Booking Value:</span>
-                  <span className="h4 fw-bold text-dark mb-0">{formatCurrency(booking.totalAmount)}</span>
-                </div>
-              </div>
+              <PriceBreakdown price={booking.priceBreakdown} title="Saved booking price" totalLabel="Total Booking Value" />
+              {!booking.priceBreakdown && <p className="small">Saved booking total: <strong>{formatCurrency(booking.totalAmount)}</strong></p>}
 
               {booking.status === 'CONFIRMED' && booking.cancellationDeadline && (
                 <p className="text-muted small mb-3">

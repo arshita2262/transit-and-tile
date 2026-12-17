@@ -1,3 +1,4 @@
+import RateEditor from '../pricing/RateEditor';
 import { RoomCancellationPolicy } from './PolicyPanels';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -172,6 +173,7 @@ export function PropertyDetail({ refreshSignal=0 }) {
       }} />
       {room&&<><PhotoUpload key={`photo:${room.id}`} hotel={hotel} room={room} onChange={refresh} />
         <RoomCancellationPolicy key={`policy:${room.id}`} room={room} onChange={refresh} />
+        <RateEditor key={`pricing:${room.id}`} room={room} timeZone={hotel.timeZone} onChange={refresh} />
         <StockCalendar key={`stock:${room.id}`} room={room} timeZone={hotel.timeZone} onChange={refresh}/></>}
     </>}
     </fieldset>

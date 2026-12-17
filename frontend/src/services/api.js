@@ -135,6 +135,7 @@ export async function logoutAccount() {
 }
 export const updateProfile = (values) => change('/me', 'PATCH', values);
 export const getMyBookings = (bucket, page) => apiFetch('/v1/me/bookings?' + new URLSearchParams({ bucket, page }), { cache: 'no-store' });
+export const quoteStay = (data) => change('/quotes', 'POST', data);
 export const createBooking = (data, key) => change('/bookings', 'POST', data, { 'Idempotency-Key': key });
 export const getBooking = (reference) => apiFetch('/v1/bookings/' + encodeURIComponent(reference), { cache: 'no-store' });
 export const issueChallenge = (data) => change('/guest/challenges', 'POST', data);
