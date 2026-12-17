@@ -1,3 +1,4 @@
+import VerifiedRating from '../features/engagement/VerifiedRating';
 import { Link } from 'react-router-dom';
 import { formatCurrency } from '../utils/dateUtils';
 import CatalogPhoto from '../features/booking/CatalogPhoto';
@@ -7,6 +8,8 @@ export default function HotelCard({
   horizontal = false,
   checkIn = '',
   checkOut = '',
+  partySize,
+  saveControl,
   availability = null,
   onRetryAvailability,
 }) {
@@ -17,6 +20,7 @@ export default function HotelCard({
   const detailsQuery = new URLSearchParams();
   if (checkIn) detailsQuery.append('checkIn', checkIn);
   if (checkOut) detailsQuery.append('checkOut', checkOut);
+  if (partySize) detailsQuery.set('guests',partySize);
   if (availability?.available && availability.offered) detailsQuery.append('room', availability.offered.id);
   const detailsUrl = `/hotels/${hotel.id}${detailsQuery.toString() ? `?${detailsQuery.toString()}` : ''}`;
 
@@ -43,7 +47,7 @@ export default function HotelCard({
                   </span>
                 ) : (
                   <span className="tt-badge-soldout">
-                    ● Sold Out
+                    ● Unavailable
                   </span>
                 )}
               </div>
@@ -56,19 +60,17 @@ export default function HotelCard({
                   <h5 className="card-title fw-bold mb-1">{hotel.name}</h5>
                   <p className="text-muted small mb-2">📍 {hotel.location}</p>
                 </div>
-                <div className="tt-rating-pill">
-                  ★ {hotel.rating ? Number(hotel.rating).toFixed(1) : '—'}
-                </div>
+                <VerifiedRating value={hotel.verifiedRating} demo={hotel.rating}/>
               </div>
 
+              {saveControl}
               <p className="card-text text-muted small mb-2 line-clamp-2">
                 {hotel.description}
               </p>
 
               <div className="mb-3">
                 <span className="text-muted small fw-bold d-block mb-1">
-                  {availability?.offered ? `From ${availability.offered.name} (sleeps ${availability.offered.capacity})`
-                    : hotel.roomName ? `Room: ${hotel.roomName}` : 'See room options'}
+                  {hotel.offer?.name || hotel.roomName || 'See room options'}
                 </span>
                 <div className="d-flex flex-wrap gap-1">
                   {hotel.amenities && hotel.amenities.slice(0, 4).map((amenity, idx) => (
@@ -83,12 +85,10 @@ export default function HotelCard({
 
             <div className="d-flex justify-content-between align-items-end pt-2 border-top">
               <div>
-                <span className="text-muted small d-block">Base rate / night</span>
-                {availability?.offered?.availability?.estimatedTotalPrice != null &&
-                  <div className="small text-muted">{formatCurrency(availability.offered.availability.estimatedTotalPrice)} estimated for your dates</div>}
-                <span className="h4 fw-bold text-dark mb-0">
-                  {hotel.pricePerNight == null && !availability?.offered ? '—' : formatCurrency(availability?.offered?.pricePerNight ?? hotel.pricePerNight)}
-                </span>
+                {availability?.unknown ? <span className="small text-muted">Price not confirmed</span>
+                  : availability ? <span className="fw-bold">{formatCurrency(hotel.offer?.price)} estimated for your dates</span>
+                  : <><span className="text-muted small d-block">From / night</span>
+                    <span className="h5 fw-bold">{hotel.offer?.price == null && hotel.pricePerNight == null ? '—' : formatCurrency(hotel.offer?.price ?? hotel.pricePerNight)}</span></>}
               </div>
               <Link to={detailsUrl} className="btn btn-tt-primary">
                 View Stay Details →
@@ -111,9 +111,7 @@ export default function HotelCard({
           loading="lazy"
         />
         <div className="position-absolute top-0 end-0 m-2">
-          <div className="tt-rating-pill">
-            ★ {hotel.rating ? Number(hotel.rating).toFixed(1) : '—'}
-          </div>
+          <div className="badge bg-light text-dark border"><VerifiedRating value={hotel.verifiedRating} demo={hotel.rating}/></div>
         </div>
       </div>
       <div className="card-body d-flex flex-column justify-content-between p-3">
@@ -133,7 +131,7 @@ export default function HotelCard({
           <div>
             <span className="text-muted small d-block" style={{ fontSize: '0.75rem' }}>From</span>
             <span className="fw-bold text-dark">
-              {hotel.pricePerNight == null && !availability?.offered ? '—' : formatCurrency(availability?.offered?.pricePerNight ?? hotel.pricePerNight)}
+              {(hotel.pricePerNight == null && hotel.offer?.price == null) && !availability?.offered ? '—' : formatCurrency(availability?.offered?.pricePerNight ?? hotel.offer?.price ?? hotel.pricePerNight)}
             </span>
             <span className="text-muted small"> / night</span>
             {availability?.offered?.availability?.estimatedTotalPrice != null &&

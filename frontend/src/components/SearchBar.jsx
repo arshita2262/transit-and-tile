@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getTodayString, getDefaultCheckOutString } from '../utils/dateUtils';
 
@@ -7,14 +7,16 @@ export default function SearchBar({
   initialCheckIn = '',
   initialCheckOut = '',
   compact = false,
+  allowUndated = false,
   onSearch = null,
 }) {
   const navigate = useNavigate();
   const today = getTodayString();
+  const inputId=useId();
 
   const [location, setLocation] = useState(initialLocation);
-  const [checkIn, setCheckIn] = useState(initialCheckIn || today);
-  const [checkOut, setCheckOut] = useState(initialCheckOut || getDefaultCheckOutString(initialCheckIn || today));
+  const [checkIn, setCheckIn] = useState(initialCheckIn || (allowUndated ? '' : today));
+  const [checkOut, setCheckOut] = useState(initialCheckOut || (allowUndated && !initialCheckIn ? '' : getDefaultCheckOutString(initialCheckIn || today)));
   const [error, setError] = useState('');
 
   // Adjust checkOut automatically if checkIn moves past checkOut
@@ -22,7 +24,7 @@ export default function SearchBar({
     const newCheckIn = e.target.value;
     setCheckIn(newCheckIn);
     setError('');
-    if (checkOut <= newCheckIn) {
+    if (newCheckIn && checkOut <= newCheckIn) {
       setCheckOut(getDefaultCheckOutString(newCheckIn));
     }
   };
@@ -31,11 +33,15 @@ export default function SearchBar({
     e.preventDefault();
     setError('');
 
-    if (checkIn < today) {
+    if ((!checkIn || !checkOut) && !(allowUndated && !checkIn && !checkOut)) {
+      setError('Choose both dates, or browse without dates.');
+      return;
+    }
+    if (checkIn && checkIn < today) {
       setError('Check-in date cannot be in the past.');
       return;
     }
-    if (checkOut <= checkIn) {
+    if (checkIn && checkOut <= checkIn) {
       setError('Check-out date must be strictly after check-in date.');
       return;
     }
@@ -56,12 +62,13 @@ export default function SearchBar({
       <form onSubmit={handleSubmit}>
         <div className="row g-2 align-items-end">
           <div className={compact ? 'col-md-4' : 'col-md-4'}>
-            <label className="form-label small fw-bold text-muted mb-1">
+            <label className="form-label small fw-bold text-muted mb-1" htmlFor={inputId+'-location'}>
               Destination / Hotel
             </label>
             <div className="input-group">
               <span className="input-group-text bg-white border-end-0">📍</span>
               <input
+                id={inputId+'-location'}
                 type="text"
                 className="form-control tt-search-input border-start-0"
                 placeholder="Where to? (e.g. Goa, Jaipur)"
@@ -75,24 +82,26 @@ export default function SearchBar({
           </div>
 
           <div className={compact ? 'col-md-3 col-6' : 'col-md-3 col-6'}>
-            <label className="form-label small fw-bold text-muted mb-1">
+            <label className="form-label small fw-bold text-muted mb-1" htmlFor={inputId+'-in'}>
               Check-in Date
             </label>
             <input
+              id={inputId+'-in'}
               type="date"
               className="form-control tt-search-input"
               min={today}
               value={checkIn}
               onChange={handleCheckInChange}
-              required
+              required={!allowUndated}
             />
           </div>
 
           <div className={compact ? 'col-md-3 col-6' : 'col-md-3 col-6'}>
-            <label className="form-label small fw-bold text-muted mb-1">
+            <label className="form-label small fw-bold text-muted mb-1" htmlFor={inputId+'-out'}>
               Check-out Date
             </label>
             <input
+              id={inputId+'-out'}
               type="date"
               className="form-control tt-search-input"
               min={checkIn}
@@ -101,7 +110,7 @@ export default function SearchBar({
                 setCheckOut(e.target.value);
                 setError('');
               }}
-              required
+              required={!allowUndated}
             />
           </div>
 
