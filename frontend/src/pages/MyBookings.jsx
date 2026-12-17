@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
+import Timeline from '../features/stay/Timeline';
+import { statusLabel } from '../features/stay/stayLabels';
 import GuestVerification from '../features/booking/GuestVerification';
 import { useSession } from '../features/account/SessionContext';
 import { getBooking, getMyBookings, cancelBooking } from '../services/api';
@@ -35,7 +37,7 @@ function History({ activeReference, onChoose, revision }) {
       <ul className="list-group list-group-flush">
         {data.items.map((trip) => <li className="list-group-item px-0 d-flex flex-wrap gap-2 justify-content-between" key={trip.bookingReference}>
           <div><strong>{trip.hotelName}</strong><br />
-            <span className="small text-muted">{formatDateDisplay(trip.checkIn)} to {formatDateDisplay(trip.checkOut)} · {trip.status}</span>
+            <span className="small text-muted">{formatDateDisplay(trip.checkIn)} to {formatDateDisplay(trip.checkOut)} · {statusLabel(trip.status)}</span>
           </div>
           <button type="button" className="btn btn-sm btn-tt-outline" onClick={() => onChoose(trip.bookingReference)}
             aria-pressed={activeReference === trip.bookingReference}>View reservation</button>
@@ -62,6 +64,14 @@ export default function MyBookings({ booking, onBookingChange }) {
   const [error, setError] = useState('');
   const [cancelSuccessMsg, setCancelSuccessMsg] = useState('');
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const cancelIntent = useRef(null);
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (!showCancelModal) return;
+    const previous = document.activeElement;
+    dialog.current?.querySelector('[data-safe-action]')?.focus();
+    return () => { previous?.focus(); };
+  }, [showCancelModal]);
   const isGuest = !!booking && ((!actor) || booking.bookingReference === guestReference);
 
   async function choose(reference) {
@@ -97,18 +107,23 @@ export default function MyBookings({ booking, onBookingChange }) {
     setCancelling(true);
     setError('');
     try {
-      const updated = await cancelBooking(booking.bookingReference);
+      const signature = booking.bookingReference + ':' + booking.version;
+      if (cancelIntent.current?.signature !== signature) cancelIntent.current = { signature, key: crypto.randomUUID() };
+      const updated = await cancelBooking(booking.bookingReference, booking.version, cancelIntent.current.key);
       onBookingChange(updated);
       setCancelProof(null);
       setHistoryVersion((n) => n+1);
-      setCancelSuccessMsg('Your booking was cancelled and the room is available to reserve again.');
+      setCancelSuccessMsg('Your booking was cancelled. Its reserved nights were released.');
     } catch (failure) {
       setError(failure.message);
       if (failure.status === 403 && isGuest) {
         setCancelProof(null);
         setShowProof(true);
       }
-      if (failure.code === 'CANCELLATION_WINDOW_CLOSED') onBookingChange({ ...booking, cancellable: false });
+      if (failure.status === 409) {
+        try { onBookingChange(await getBooking(booking.bookingReference)); }
+        catch { onBookingChange({ ...booking, cancellable: false }); }
+      }
     } finally {
       setShowCancelModal(false);
       setCancelling(false);
@@ -181,15 +196,7 @@ export default function MyBookings({ booking, onBookingChange }) {
                 </span>
               </div>
               <div>
-                {booking.status === 'CONFIRMED' ? (
-                  <span className="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-6">
-                    ● CONFIRMED
-                  </span>
-                ) : (
-                  <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fs-6">
-                    ● CANCELLED
-                  </span>
-                )}
+                <span className={'badge bg-light text-dark border px-3 py-2 fs-6'}>{statusLabel(booking.status)}</span>
               </div>
             </div>
 
@@ -250,6 +257,9 @@ export default function MyBookings({ booking, onBookingChange }) {
                 </p>
               )}
 
+              {booking.cancellationPolicy && <p className="small text-muted mb-3">{booking.cancellationPolicy}</p>}
+              <Timeline events={booking.timeline} zone={booking.propertyTimeZone} />
+
               {/* Actions Footer */}
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
                 <Link
@@ -273,7 +283,7 @@ export default function MyBookings({ booking, onBookingChange }) {
                   </button>
                 )}
                 {booking.status === 'CONFIRMED' && !booking.cancellable && (
-                  <span className="text-muted small fst-italic">The online cancellation deadline has passed.</span>
+                  <span className="text-muted small fst-italic">{booking.cancellationDeadline ? "The online cancellation deadline has passed." : "The saved room policy does not allow cancellation."}</span>
                 )}
                 {booking.status === 'CANCELLED' && (
                   <span className="text-muted small fst-italic">This reservation has been cancelled.</span>
@@ -286,12 +296,23 @@ export default function MyBookings({ booking, onBookingChange }) {
         {/* Cancel Confirmation Modal */}
         {showCancelModal && (
           <div
+            ref={dialog}
             className="modal fade show d-block"
             tabIndex="-1"
             role="dialog"
             aria-modal="true"
             aria-labelledby="cancel-heading"
-            onKeyDown={(event) => { if (event.key === 'Escape' && !cancelling) setShowCancelModal(false); }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !cancelling) setShowCancelModal(false);
+              if (event.key === 'Tab') {
+                const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled)')];
+                const boundary = event.shiftKey ? controls[0] : controls.at(-1);
+                if (document.activeElement === boundary) {
+                  event.preventDefault();
+                  (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+                }
+              }
+            }}
             style={{ backgroundColor: 'rgba(15, 23, 42, 0.5)' }}
           >
             <div className="modal-dialog modal-dialog-centered">
@@ -312,14 +333,16 @@ export default function MyBookings({ booking, onBookingChange }) {
                   <p className="text-muted small mb-3">
                     Dates: {formatDateDisplay(booking?.checkIn)} to {formatDateDisplay(booking?.checkOut)} ({booking?.nights} nights).
                   </p>
+                  <p className="small">Paid: <strong>{formatCurrency(0)}</strong> · Cancellation fee: <strong>{formatCurrency(0)}</strong> · Refund: <strong>{formatCurrency(0)}</strong></p>
                   <div className="alert alert-warning py-2 px-3 small mb-0">
-                    ⚠️ This action cannot be reversed. The room inventory will immediately become available to other guests.
+                    ⚠️ This action cannot be reversed. Your reservation will stop holding those nights.
                   </div>
                 </div>
                 <div className="modal-footer bg-light">
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
+                    data-safe-action
                     onClick={() => setShowCancelModal(false)}
                     disabled={cancelling}
                   >

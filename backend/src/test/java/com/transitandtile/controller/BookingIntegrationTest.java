@@ -77,10 +77,14 @@ class BookingIntegrationTest {
         when(bookingClock.instant()).thenReturn(Instant.now());
     }
 
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate sql;
+
     @AfterEach
     void cleanup() {
         // Clean up test bookings after each test to avoid cross-test interference.
         // The seeded data (hotels, room types) is left intact.
+        sql.update("DELETE FROM stay_notification_intent");
+        sql.update("DELETE FROM booking_status_history");
         bookingRepository.deleteAll();
     }
 

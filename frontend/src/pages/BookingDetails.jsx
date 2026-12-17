@@ -25,6 +25,7 @@ export default function BookingDetails({ onBookingChange }) {
     nights = 1,
     estimatedTotal = 0,
     cancellationPolicy,
+    cancellationPolicyVersion,
     partySize,
     cancellationDeadline,
     freeCancellation,
@@ -97,6 +98,7 @@ export default function BookingDetails({ onBookingChange }) {
         phone: phone.trim(),
         checkIn,
         checkOut,
+        ...(cancellationPolicyVersion == null ? {} : { cancellationPolicyVersion }),
         ...(partySize == null ? {} : { partySize }),
       };
 

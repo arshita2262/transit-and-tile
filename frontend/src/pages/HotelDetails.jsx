@@ -80,7 +80,7 @@ export default function HotelDetails() {
         bookingIntent: crypto.randomUUID(),
         hotelId: hotel.id, hotelName: hotel.name, hotelLocation: hotel.location,
         roomTypeId: chosen.id, roomName: chosen.name, pricePerNight: chosen.pricePerNight,
-        cancellationPolicy: chosen.cancellationPolicy, partySize: guests, checkIn, checkOut,
+        cancellationPolicy: chosen.cancellationPolicy, cancellationPolicyVersion: chosen.cancellationPolicyVersion, partySize: guests, checkIn, checkOut,
         nights: checked.nights, estimatedTotal: checked.estimatedTotalPrice,
         cancellationDeadline: checked.cancellationDeadline, freeCancellation: checked.freeCancellation,
         propertyTimeZone: checked.timeZone,
@@ -269,7 +269,7 @@ export default function HotelDetails() {
               <div>
                 <span className="text-muted small d-block mb-1">Cancellation Policy</span>
                 <div className="p-3 bg-light rounded text-dark small border">
-                  {hotel.cancellationPolicy}
+                  {chosen?.cancellationPolicy || 'Choose stay dates and a room category to see its cancellation policy.'}
                 </div>
               </div>
             </div>
@@ -288,7 +288,7 @@ export default function HotelDetails() {
                 <div className="small text-muted mt-1">Estimated total for one room. No payment collected.</div>
                 <div className="small mt-2">{checked.freeCancellation
                   ? `Free cancellation through ${formatCancellationDeadline(checked.cancellationDeadline, checked.timeZone)}.`
-                  : 'Online free cancellation is no longer available for these dates.'}</div>
+                  : checked.cancellationDeadline ? 'Online free cancellation is no longer available for these dates.' : chosen.cancellationPolicy}</div>
               </div>}
               <button type="button" className="btn btn-tt-primary w-100 py-2 fs-6" disabled={!checked?.bookable}
                 onClick={handleProceedToBooking}>

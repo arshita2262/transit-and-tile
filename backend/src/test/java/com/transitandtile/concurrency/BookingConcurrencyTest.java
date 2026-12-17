@@ -106,10 +106,16 @@ class BookingConcurrencyTest {
         ));
     }
 
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate sql;
+
     @AfterEach
     void cleanUpTestData() {
         // Delete all bookings for the test room type first (FK constraint)
         List<Booking> testBookings = bookingRepository.findByRoomTypeId(testRoomType.getId());
+        for (var booking : testBookings) {
+            sql.update("DELETE FROM stay_notification_intent WHERE booking_id=?",booking.getId());
+            sql.update("DELETE FROM booking_status_history WHERE booking_id=?",booking.getId());
+        }
         bookingRepository.deleteAll(testBookings);
 
         // Delete test room type and hotel

@@ -64,7 +64,7 @@ class PhaseOneMigrationTest {
         assertThat(newer.migrate().migrationsExecuted).isZero();
 
         // V4 must backfill current capacity on a populated schema without changing signed terms or stock.
-        var latest = Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        var latest = Flyway.configure().dataSource(ds).target("4.1").baselineOnMigrate(false).load();
         assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM capacity_period", Integer.class)).isEqualTo(6);
         assertThat(jdbc.queryForObject("SELECT units FROM capacity_period WHERE room_type_id=1", Integer.class)).isEqualTo(8);
@@ -72,5 +72,15 @@ class PhaseOneMigrationTest {
                 .isEqualTo(json);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_block", Integer.class)).isZero();
         assertThat(latest.migrate().migrationsExecuted).isZero();
+        var stay = Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        assertThat(stay.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT to_status FROM booking_status_history WHERE event_key='baseline'", String.class))
+                .isEqualTo("CONFIRMED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking_status_history WHERE event_at IS NOT NULL", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking WHERE arrived_at IS NOT NULL OR departed_at IS NOT NULL OR cancelled_at IS NOT NULL", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT booked_terms FROM booking WHERE booking_reference='TT-JAI-6555'", String.class)).isEqualTo(json);
+        assertThat(jdbc.queryForObject("SELECT cancellation_policy_id FROM booking WHERE booking_reference='TT-JAI-6555'", Long.class)).isEqualTo(1L);
+        assertThat(stay.migrate().migrationsExecuted).isZero();
     }
 }

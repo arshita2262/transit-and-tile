@@ -146,6 +146,39 @@ class PhaseOneHttpTest {
                 .isEqualTo("CANCELLED");
     }
 
+    @Test void aSignedInCustomerStillNeedsSeparateCancellationProofForAGuestStay() throws Exception {
+        var original = open(null);
+        String guestEmail = "phase4-mixed-guest@example.test";
+        String reference = value(reserve(original, guestEmail, "phase4-mixed-session-booking", 102), "bookingReference");
+        var signedInBrowser = signup("phase4-mixed-customer@example.test", "Signed in customer");
+        String access = challenge(signedInBrowser, reference, guestEmail, "ACCESS");
+        http.perform(write(post("/api/v1/guest/verify"), signedInBrowser, Map.of("challengeId", access, "code", outboxCode(access))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cancelVerified").value(false));
+        http.perform(get("/api/v1/bookings/{reference}", reference).session(signedInBrowser.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowedActions[0]").value("CANCEL"));
+        String key = "phase4-guest-mixed-change";
+        var cancel = Map.of("version", 0, "acceptedFee", 0);
+        http.perform(write(post("/api/v1/bookings/{reference}/cancel", reference), signedInBrowser, cancel).header("Idempotency-Key", key))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT status FROM booking WHERE booking_reference=?", String.class, reference))
+                .isEqualTo("CONFIRMED");
+
+        String verified = challenge(signedInBrowser, reference, guestEmail, "CANCEL");
+        http.perform(write(post("/api/v1/guest/verify"), signedInBrowser,
+                Map.of("challengeId", verified, "code", outboxCode(verified))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cancelVerified").value(true));
+        for (int i=0;i<2;i++) {
+            http.perform(write(post("/api/v1/bookings/{reference}/cancel", reference), signedInBrowser, cancel).header("Idempotency-Key", key))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.timeline.length()").value(2))
+                    .andExpect(jsonPath("$.timeline[1].actor").value("GUEST"))
+                    .andExpect(jsonPath("$.status").value("CANCELLED"));
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM stay_notification_intent n JOIN booking b ON n.booking_id=b.booking_id
+                WHERE b.booking_reference=? AND n.notification_type='CANCELLED'
+                """, Integer.class, reference)).isOne();
+    }
+
     @Test void checkoutReplayDoesNotExtendExpiredGuestAccess() throws Exception {
         var anonymous = open(null);
         String email = "expired-replay@example.test";

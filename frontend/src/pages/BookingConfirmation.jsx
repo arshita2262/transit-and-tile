@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { statusLabel } from '../features/stay/stayLabels';
 import { Link } from 'react-router-dom';
 import { getDestinationDetails } from '../utils/destinationData';
 import { useSession } from '../features/account/SessionContext';
@@ -8,7 +9,10 @@ export default function BookingConfirmation({ booking }) {
   const { actor } = useSession();
   const [isFlipped, setIsFlipped] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const isCancelled = booking?.status === 'CANCELLED';
+  const confirmed = booking?.status === 'CONFIRMED';
+  const terminal = ['CANCELLED', 'NO_SHOW', 'CHECKED_OUT'].includes(booking?.status);
+  const label = statusLabel(booking?.status);
+  const stamp = label.toUpperCase();
 
   const destination = getDestinationDetails(booking?.hotelLocation || '');
 
@@ -126,7 +130,7 @@ export default function BookingConfirmation({ booking }) {
       ctx.fillStyle = '#475569';
       ctx.font = 'bold 8px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(isCancelled ? 'CANCELLED' : 'CONFIRMED', pmX, pmY - 8);
+      ctx.fillText(stamp, pmX, pmY - 8);
       ctx.fillText(booking.checkIn || '', pmX, pmY + 4);
       ctx.fillText('T & T', pmX, pmY + 15);
       ctx.textAlign = 'left';
@@ -148,7 +152,7 @@ export default function BookingConfirmation({ booking }) {
       ctx.font = '13px sans-serif';
       ctx.fillStyle = '#334155';
       const line1 = `Your stay at ${booking.hotelName}`;
-      const line2 = isCancelled ? 'This booking has been CANCELLED.' : `(${booking.roomName}) is CONFIRMED!`;
+      const line2 = confirmed ? `(${booking.roomName}) is CONFIRMED!` : `Stay status: ${label}.`;
       const line3 = `${formatDateDisplay(booking.checkIn)}  →  ${formatDateDisplay(booking.checkOut)}  ·  ${booking.nights} ${booking.nights === 1 ? 'night' : 'nights'}`;
       ctx.fillText(line1, PAD, bodyY + 73);
       ctx.fillText(line2, PAD, bodyY + 90);
@@ -281,13 +285,13 @@ export default function BookingConfirmation({ booking }) {
       drawRow('Booking Total:', formatCurrency(booking.totalAmount), priceY + 62, true);
 
       // Status badge
-      ctx.fillStyle = isCancelled ? '#fee2e2' : '#dcfce7';
+      ctx.fillStyle = terminal ? '#fee2e2' : '#dcfce7';
       ctx.beginPath();
       ctx.roundRect(rX, priceY + 78, 90, 24, 6);
       ctx.fill();
-      ctx.fillStyle = isCancelled ? '#991b1b' : '#166534';
+      ctx.fillStyle = terminal ? '#991b1b' : '#166534';
       ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(`● ${booking.status || 'CONFIRMED'}`, rX + 10, priceY + 94);
+      ctx.fillText(`● ${stamp}`, rX + 10, priceY + 94);
 
       // Trigger actual browser download
       const link = document.createElement('a');
@@ -325,11 +329,11 @@ export default function BookingConfirmation({ booking }) {
       <div className="container">
         {/* Success Banner */}
         <div className="text-center mb-4">
-          <div className={`d-inline-flex align-items-center gap-2 border px-3 py-1 rounded-pill mb-2 ${isCancelled
+          <div className={`d-inline-flex align-items-center gap-2 border px-3 py-1 rounded-pill mb-2 ${terminal
             ? 'bg-danger-subtle text-danger border-danger-subtle'
             : 'bg-success-subtle text-success border-success-subtle'}`}>
-            <span aria-hidden="true">{isCancelled ? '×' : '✓'}</span>
-            <span className="fw-bold small">{isCancelled ? 'Booking cancelled' : 'Booking confirmed'}</span>
+            <span aria-hidden="true">{terminal ? '×' : '✓'}</span>
+            <span className="fw-bold small">{`Booking ${label.toLowerCase()}`}</span>
           </div>
           <h1 className="h2 fw-bold text-dark mb-1">Destination Postcard</h1>
           <p className="text-muted small">
@@ -367,7 +371,7 @@ export default function BookingConfirmation({ booking }) {
 
                     {/* Postmark */}
                     <div className="tt-postmark d-none d-sm-flex">
-                      <span>{isCancelled ? 'CANCELLED' : 'CONFIRMED'}</span>
+                      <span>{stamp}</span>
                       <span style={{ fontSize: '0.55rem' }}>{booking.checkIn}</span>
                       <span>T&amp;T</span>
                     </div>
@@ -471,7 +475,7 @@ export default function BookingConfirmation({ booking }) {
 
                       <div className="mt-3 d-flex justify-content-end">
                         <span className="badge bg-success text-white px-3 py-2" style={{ fontSize: '0.78rem' }}>
-                          ● {booking.status}
+                          ● {label}
                         </span>
                       </div>
                     </div>
@@ -488,9 +492,9 @@ export default function BookingConfirmation({ booking }) {
                 <div className="p-3 bg-white rounded border mb-3">
                   <h6 className="fw-bold text-primary mb-2">Check-in Instructions & Policy</h6>
                   <p className="text-muted small mb-2">
-                    {isCancelled
-                      ? 'This reservation is cancelled. The postcard is a keepsake, not a valid reservation.'
-                      : <>Present your booking reference <strong>{booking.bookingReference}</strong> and government ID upon arrival at <strong>{booking.hotelName}</strong>.</>}
+                    {terminal
+                      ? 'This stay is closed. The postcard is a keepsake, not an arrival voucher.'
+                      : !confirmed ? 'You have already checked in. This postcard records your stay status.' : <>Present your booking reference <strong>{booking.bookingReference}</strong> and government ID upon arrival at <strong>{booking.hotelName}</strong>.</>}
                   </p>
                   <p className="text-muted small mb-0">
                     {booking.cancellationPolicy}

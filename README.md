@@ -198,6 +198,7 @@ For a browser smoke check, use fictional guest details: search with future dates
 - The booking confirmation postcard provides a downloadable visual summary of the reservation.
 
 For the original design and constraints, see `DESIGN.md`. For identity and guest access, see [Phase 1](docs/phase-1-accounts.md). See [Phase 3](docs/phase-3-admin-inventory.md) for the local staff setup, inventory rules and rollout checks.
+- [Phase 4 local check and rollout notes](docs/phase-4-stay-operations.md)
 
 ## Assumptions and Limitations
 
