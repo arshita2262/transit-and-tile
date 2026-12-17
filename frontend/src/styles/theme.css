@@ -471,3 +471,10 @@ body {
   color: var(--tt-slate-600);
   font-size: 0.9rem;
 }
+
+
+/* Compact, separately labelled gallery controls on touch screens. */
+.tt-gallery-thumb { height: 92px; width: min(29vw, 132px); }
+@media (min-width: 992px) {
+  .tt-gallery-thumb { height: 135px; width: 100%; }
+}

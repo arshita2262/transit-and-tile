@@ -13,6 +13,6 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 class LocalFixtures {
     @Bean
     ApplicationRunner seedDemonstrationCatalog(DataSource dataSource) {
-        return args -> new ResourceDatabasePopulator(new ClassPathResource("data.sql")).execute(dataSource);
+        return args -> new ResourceDatabasePopulator(new ClassPathResource("data.sql"), new ClassPathResource("data-phase2.sql")).execute(dataSource);
     }
 }

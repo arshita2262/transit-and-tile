@@ -3,8 +3,15 @@
  * Uses local calendar date string handling (YYYY-MM-DD).
  */
 
-export function getTodayString() {
+export function getTodayString(timeZone) {
   const now = new Date();
+  if (timeZone) {
+    const parts = new Intl.DateTimeFormat('en-IN', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(now);
+    const value = (key) => parts.find((part) => part.type === key)?.value;
+    return `${value('year')}-${value('month')}-${value('day')}`;
+  }
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
@@ -22,8 +29,8 @@ export function getDefaultCheckOutString(checkInDateStr) {
 
 export function calculateNights(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 0;
-  const inDate = new Date(checkIn + 'T00:00:00');
-  const outDate = new Date(checkOut + 'T00:00:00');
+  const inDate = new Date(checkIn + 'T00:00:00Z');
+  const outDate = new Date(checkOut + 'T00:00:00Z');
   const diffTime = outDate.getTime() - inDate.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   return diffDays > 0 ? diffDays : 0;
@@ -40,20 +47,21 @@ export function formatDateDisplay(dateStr) {
   });
 }
 
-const indiaDeadlineFormatter = new Intl.DateTimeFormat('en-IN', {
-  timeZone: 'Asia/Kolkata',
+const deadlineOptions = {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
   timeZoneName: 'short',
-});
+};
 
-export function formatCancellationDeadline(timestamp) {
+export function formatCancellationDeadline(timestamp, timeZone = 'Asia/Kolkata') {
   if (!timestamp) return '';
   const date = new Date(timestamp);
-  return Number.isNaN(date.getTime()) ? '' : indiaDeadlineFormatter.format(date);
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('en-IN', {
+    ...deadlineOptions, timeZone: timeZone || 'Asia/Kolkata',
+  }).format(date);
 }
 
 export function formatCurrency(amount) {

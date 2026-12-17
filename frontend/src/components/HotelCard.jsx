@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatCurrency } from '../utils/dateUtils';
+import CatalogPhoto from '../features/booking/CatalogPhoto';
 
 export default function HotelCard({
   hotel,
@@ -11,11 +12,12 @@ export default function HotelCard({
 }) {
   const imageUrl = hotel.imageUrls && hotel.imageUrls.length > 0
     ? hotel.imageUrls[0]
-    : 'https://images.unsplash.com/photo-1566073771259-6a8506099945';
+    : null;
 
   const detailsQuery = new URLSearchParams();
   if (checkIn) detailsQuery.append('checkIn', checkIn);
   if (checkOut) detailsQuery.append('checkOut', checkOut);
+  if (availability?.available && availability.offered) detailsQuery.append('room', availability.offered.id);
   const detailsUrl = `/hotels/${hotel.id}${detailsQuery.toString() ? `?${detailsQuery.toString()}` : ''}`;
 
   if (horizontal) {
@@ -23,8 +25,8 @@ export default function HotelCard({
       <div className="card tt-hotel-card-horizontal">
         <div className="row g-0">
           <div className="col-md-4 tt-card-img-wrap">
-            <img
-              src={imageUrl}
+            <CatalogPhoto
+              src={imageUrl} showFallbackLabel={false}
               className="tt-card-img-horizontal"
               alt={hotel.name}
               loading="lazy"
@@ -37,7 +39,7 @@ export default function HotelCard({
                   </span>
                 ) : availability.available ? (
                   <span className="tt-badge-available">
-                    ● Available ({availability.availableRooms} left)
+                    ● {availability.categoryCount} {availability.categoryCount === 1 ? 'category' : 'categories'} available
                   </span>
                 ) : (
                   <span className="tt-badge-soldout">
@@ -55,7 +57,7 @@ export default function HotelCard({
                   <p className="text-muted small mb-2">📍 {hotel.location}</p>
                 </div>
                 <div className="tt-rating-pill">
-                  ★ {hotel.rating ? Number(hotel.rating).toFixed(1) : '4.5'}
+                  ★ {hotel.rating ? Number(hotel.rating).toFixed(1) : '—'}
                 </div>
               </div>
 
@@ -65,7 +67,8 @@ export default function HotelCard({
 
               <div className="mb-3">
                 <span className="text-muted small fw-bold d-block mb-1">
-                  Room: {hotel.roomName || 'Deluxe Room'} {hotel.capacity ? `(Sleeps ${hotel.capacity})` : ''}
+                  {availability?.offered ? `From ${availability.offered.name} (sleeps ${availability.offered.capacity})`
+                    : hotel.roomName ? `Room: ${hotel.roomName}` : 'See room options'}
                 </span>
                 <div className="d-flex flex-wrap gap-1">
                   {hotel.amenities && hotel.amenities.slice(0, 4).map((amenity, idx) => (
@@ -80,9 +83,9 @@ export default function HotelCard({
 
             <div className="d-flex justify-content-between align-items-end pt-2 border-top">
               <div>
-                <span className="text-muted small d-block">Price per night</span>
+                <span className="text-muted small d-block">{availability?.available ? 'Available from / night' : 'Base rate / night'}</span>
                 <span className="h4 fw-bold text-dark mb-0">
-                  {formatCurrency(hotel.pricePerNight)}
+                  {hotel.pricePerNight == null && !availability?.offered ? '—' : formatCurrency(availability?.offered?.pricePerNight ?? hotel.pricePerNight)}
                 </span>
               </div>
               <Link to={detailsUrl} className="btn btn-tt-primary">
@@ -99,15 +102,15 @@ export default function HotelCard({
   return (
     <div className="card tt-hotel-card">
       <div className="tt-card-img-wrap">
-        <img
-          src={imageUrl}
+        <CatalogPhoto
+          src={imageUrl} showFallbackLabel={false}
           className="card-img-top tt-card-img"
           alt={hotel.name}
           loading="lazy"
         />
         <div className="position-absolute top-0 end-0 m-2">
           <div className="tt-rating-pill">
-            ★ {hotel.rating ? Number(hotel.rating).toFixed(1) : '4.5'}
+            ★ {hotel.rating ? Number(hotel.rating).toFixed(1) : '—'}
           </div>
         </div>
       </div>
@@ -128,7 +131,7 @@ export default function HotelCard({
           <div>
             <span className="text-muted small d-block" style={{ fontSize: '0.75rem' }}>From</span>
             <span className="fw-bold text-dark">
-              {formatCurrency(hotel.pricePerNight)}
+              {hotel.pricePerNight == null && !availability?.offered ? '—' : formatCurrency(availability?.offered?.pricePerNight ?? hotel.pricePerNight)}
             </span>
             <span className="text-muted small"> / night</span>
           </div>

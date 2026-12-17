@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import SearchBar from '../components/SearchBar';
 import HotelCard from '../components/HotelCard';
-import { getHotels, checkAvailability } from '../services/api';
+import { getHotels, getRoomOffers } from '../services/api';
 import { getTodayString, getDefaultCheckOutString, calculateNights } from '../utils/dateUtils';
 
 export default function SearchResults() {
@@ -45,8 +45,10 @@ export default function SearchResults() {
         await Promise.all(
           data.map(async (h) => {
             try {
-              const res = await checkAvailability(h.id, checkInParam, checkOutParam);
-              availMap[h.id] = res;
+              const comparison = await getRoomOffers(h.id, checkInParam, checkOutParam);
+              const available = comparison.rooms.filter((room) => room.availability?.bookable);
+              const offered = [...(available.length ? available : comparison.rooms)].sort((a, b) => a.pricePerNight - b.pricePerNight)[0];
+              availMap[h.id] = { available: available.length > 0, categoryCount: available.length, offered };
             } catch {
               availMap[h.id] = { unknown: true };
             }
@@ -91,7 +93,8 @@ export default function SearchResults() {
     let list = [...hotels];
 
     // Filter by max price
-    list = list.filter((h) => (h.pricePerNight ? Number(h.pricePerNight) <= maxPrice : true));
+    const visibleRate = (hotel) => availabilities[hotel.id]?.offered?.pricePerNight ?? hotel.pricePerNight;
+    list = list.filter((h) => (visibleRate(h) ? Number(visibleRate(h)) <= maxPrice : true));
 
     // Filter by rating
     if (minRating > 0) {
@@ -116,8 +119,8 @@ export default function SearchResults() {
 
     // Sort
     list.sort((a, b) => {
-      const priceA = Number(a.pricePerNight || 0);
-      const priceB = Number(b.pricePerNight || 0);
+      const priceA = Number(visibleRate(a) || 0);
+      const priceB = Number(visibleRate(b) || 0);
       const ratingA = Number(a.rating || 0);
       const ratingB = Number(b.rating || 0);
 
@@ -157,7 +160,7 @@ export default function SearchResults() {
         <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom">
           <div>
             <h1 className="h4 fw-bold mb-1">
-              {locationParam ? `Stays in "${locationParam}"` : 'All Available Stays'}
+              {locationParam ? `Stays in "${locationParam}"` : 'All stays'}
             </h1>
             <p className="text-muted small mb-0">
               {checkInParam} to {checkOutParam} ({nights} {nights === 1 ? 'night' : 'nights'}) &bull; Showing {filteredAndSortedHotels.length} of {hotels.length} stays

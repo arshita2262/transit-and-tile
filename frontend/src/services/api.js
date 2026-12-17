@@ -72,6 +72,15 @@ export async function checkAvailability(hotelId, checkIn, checkOut) {
   return apiFetch(`/hotels/${hotelId}/availability?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}`);
 }
 
+export function getRoomOffers(hotelId, checkIn, checkOut, guests = 1, signal) {
+  const dates = new URLSearchParams({ guests: String(guests) });
+  if (checkIn && checkOut) {
+    dates.set('checkIn', checkIn);
+    dates.set('checkOut', checkOut);
+  }
+  return apiFetch(`/v1/hotels/${encodeURIComponent(hotelId)}/rooms?${dates}`, { signal, cache: 'no-store' });
+}
+
 let csrf;
 let sessionRequest;
 let sessionGeneration = 0;

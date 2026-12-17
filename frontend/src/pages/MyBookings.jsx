@@ -201,6 +201,10 @@ export default function MyBookings({ booking, onBookingChange }) {
                   <p className="small mb-0">
                     <strong>Room Category:</strong> {booking.roomName}
                   </p>
+                  {booking.partySize != null && <p className="small text-muted mb-1">1 room for {booking.partySize} {booking.partySize === 1 ? 'guest' : 'guests'}</p>}
+                  {booking.agreedCheckInTime && <p className="small text-muted mb-0">
+                    Check-in from {booking.agreedCheckInTime}, check-out by {booking.agreedCheckOutTime} (hotel time).
+                  </p>}
                 </div>
                 <div className="col-md-6 text-md-end">
                   <span className="text-muted small d-block">Guest Contact</span>
@@ -242,7 +246,7 @@ export default function MyBookings({ booking, onBookingChange }) {
 
               {booking.status === 'CONFIRMED' && booking.cancellationDeadline && (
                 <p className="text-muted small mb-3">
-                  Free cancellation deadline: <strong>{formatCancellationDeadline(booking.cancellationDeadline)}</strong>.
+                  Free cancellation deadline: <strong>{formatCancellationDeadline(booking.cancellationDeadline, booking.propertyTimeZone)}</strong>.
                 </p>
               )}
 

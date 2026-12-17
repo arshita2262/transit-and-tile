@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { createBooking } from '../services/api';
 import { useSession } from '../features/account/SessionContext';
-import { formatCurrency, formatDateDisplay } from '../utils/dateUtils';
+import { formatCurrency, formatDateDisplay, formatCancellationDeadline } from '../utils/dateUtils';
 
 export default function BookingDetails({ onBookingChange }) {
   const location = useLocation();
@@ -25,6 +25,10 @@ export default function BookingDetails({ onBookingChange }) {
     nights = 1,
     estimatedTotal = 0,
     cancellationPolicy,
+    partySize,
+    cancellationDeadline,
+    freeCancellation,
+    propertyTimeZone,
   } = bookingState;
 
   // Form State
@@ -93,6 +97,7 @@ export default function BookingDetails({ onBookingChange }) {
         phone: phone.trim(),
         checkIn,
         checkOut,
+        ...(partySize == null ? {} : { partySize }),
       };
 
       // The server owns booking prices and inventory; the same unchanged intent can be retried.
@@ -273,6 +278,10 @@ export default function BookingDetails({ onBookingChange }) {
                 <span className="badge bg-light text-dark border">
                   Room: {roomName}
                 </span>
+                {partySize != null && <p className="small mt-2 mb-0">1 room for {partySize} {partySize === 1 ? 'guest' : 'guests'}</p>}
+                {cancellationDeadline && <p className="small mt-1 text-muted">{freeCancellation
+                  ? `Free cancellation through ${formatCancellationDeadline(cancellationDeadline, propertyTimeZone)}.`
+                  : 'Online free cancellation is no longer available for these dates.'}</p>}
               </div>
 
               <div className="p-3 bg-light rounded border mb-3">

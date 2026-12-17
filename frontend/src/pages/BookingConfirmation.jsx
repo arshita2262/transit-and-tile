@@ -497,7 +497,7 @@ export default function BookingConfirmation({ booking }) {
                   </p>
                   {booking.cancellationDeadline && booking.status === 'CONFIRMED' && (
                     <p className="text-muted small mt-2 mb-0">
-                      Free cancellation deadline: <strong>{formatCancellationDeadline(booking.cancellationDeadline)}</strong>.
+                      Free cancellation deadline: <strong>{formatCancellationDeadline(booking.cancellationDeadline, booking.propertyTimeZone)}</strong>.
                     </p>
                   )}
                 </div>
