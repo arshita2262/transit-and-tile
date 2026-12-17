@@ -91,11 +91,34 @@ class PhaseOneMigrationTest {
         assertThat(jdbc.queryForObject("SELECT stay_night FROM booking_price_line", LocalDate.class)).isNull();
         assertThat(prices.migrate().migrationsExecuted).isZero();
         BigDecimal demoRating=jdbc.queryForObject("SELECT rating FROM hotel WHERE hotel_id=1",BigDecimal.class);
-        var discovery=Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        var discovery=Flyway.configure().dataSource(ds).target("7").baselineOnMigrate(false).load();
         assertThat(discovery.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM verified_review",Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM favorite_hotel",Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT rating FROM hotel WHERE hotel_id=1",BigDecimal.class)).isEqualByComparingTo(demoRating);
         assertThat(discovery.migrate().migrationsExecuted).isZero();
+        jdbc.update("INSERT INTO users(email_key,display_name,password_hash,role) VALUES (?,?,?,'CUSTOMER')",
+                "upgraded-preferences@example.test","Synthetic account","Synthetic hash fixture not for login");
+        Long legacyId=jdbc.queryForObject("SELECT booking_id FROM booking WHERE booking_reference='TT-JAI-6555'",Long.class);
+        String challenge="00000000-0000-0000-0000-000000000008";
+        var fixtureTime=java.time.LocalDateTime.of(2026,8,20,14,0);
+        jdbc.update("""
+                INSERT INTO guest_challenge(booking_id,public_id,purpose,binding_hash,code_mac,expires_at)
+                VALUES (?,?,'ACCESS',?,?,?)
+                """,legacyId,challenge,"0".repeat(64),new byte[32],fixtureTime.plusMinutes(15));
+        Long task=jdbc.queryForObject("SELECT challenge_id FROM guest_challenge WHERE public_id=?",Long.class,challenge);
+        byte[] dummyEnvelope=new byte[]{27,8,91};
+        jdbc.update("INSERT INTO guest_mail_outbox(challenge_id,envelope,next_attempt_at) VALUES (?,?,?)",task,dummyEnvelope,fixtureTime);
+
+        var notices=Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        assertThat(notices.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking_notice",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_job",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT state FROM guest_mail_outbox WHERE challenge_id=?",String.class,task)).isEqualTo("QUEUED");
+        assertThat(jdbc.queryForObject("SELECT envelope FROM guest_mail_outbox WHERE challenge_id=?",byte[].class,task)).containsExactly(dummyEnvelope);
+        assertThat(jdbc.queryForObject("SELECT stay_email_updates FROM users WHERE email_key='upgraded-preferences@example.test'",Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT pre_arrival_reminders FROM users WHERE email_key='upgraded-preferences@example.test'",Boolean.class)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking_status_history WHERE event_key='baseline'",Integer.class)).isOne();
+        assertThat(notices.migrate().migrationsExecuted).isZero();
     }
 }

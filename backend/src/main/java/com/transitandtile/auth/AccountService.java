@@ -18,8 +18,10 @@ class AccountService {
                     @Size(max=25) @Pattern(regexp="^[+0-9(). -]*$") String phone) {}
     record Login(@NotBlank @Email @Size(max=254) String email, @NotBlank @Size(max=72) String password) {}
     record Edit(@NotBlank @Size(max=120) String name,
-                @Size(max=25) @Pattern(regexp="^[+0-9(). -]*$") String phone, long version) {}
+                @Size(max=25) @Pattern(regexp="^[+0-9(). -]*$") String phone, long version,
+                Boolean stayEmailUpdates, Boolean preArrivalReminders) {}
     record Self(Long id, String name, String email, String phone, String role, long version,
+                boolean stayEmailUpdates, boolean preArrivalReminders,
                 @com.fasterxml.jackson.annotation.JsonIgnore long sessionEpoch) {}
     record Actor(Long id, String role, long sessionEpoch) implements java.io.Serializable {}
     private static final Set<String> BLOCKED_PASSWORDS = Set.of(
@@ -28,10 +30,12 @@ class AccountService {
     private final AccountRepository accounts;
     private final PasswordEncoder passwordEncoder;
     private final String dummyHash;
+    private final com.transitandtile.notification.NotificationEvents notifications;
 
-    AccountService(AccountRepository accounts, PasswordEncoder passwordEncoder) {
+    AccountService(AccountRepository accounts, PasswordEncoder passwordEncoder, com.transitandtile.notification.NotificationEvents notifications) {
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
+        this.notifications = notifications;
         this.dummyHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
@@ -51,7 +55,9 @@ class AccountService {
         account.phone = phone(request.phone());
         account.passwordHash = passwordEncoder.encode(password);
         try {
-            return map(accounts.saveAndFlush(account));
+            account=accounts.saveAndFlush(account);
+            notifications.registered(account.id,account.email);
+            return map(account);
         } catch (DataIntegrityViolationException error) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This account could not be created.");
         }
@@ -80,6 +86,8 @@ class AccountService {
         }
         account.name = request.name().strip();
         account.phone = phone(request.phone());
+        if(request.stayEmailUpdates()!=null)account.stayEmailUpdates=request.stayEmailUpdates();
+        if(request.preArrivalReminders()!=null)account.preArrivalReminders=request.preArrivalReminders();
         return map(accounts.saveAndFlush(account));
     }
 
@@ -113,6 +121,6 @@ class AccountService {
     }
 
     private static Self map(UserAccount account) {
-        return new Self(account.id, account.name, account.email, account.phone, account.role.name(), account.version, account.sessionEpoch);
+        return new Self(account.id, account.name, account.email, account.phone, account.role.name(), account.version, account.stayEmailUpdates, account.preArrivalReminders, account.sessionEpoch);
     }
 }

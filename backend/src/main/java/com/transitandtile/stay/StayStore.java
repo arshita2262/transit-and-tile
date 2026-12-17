@@ -18,7 +18,10 @@ public class StayStore {
     private static final String POLICY_COLUMNS =
             "SELECT policy_id, policy_name, policy_kind, notice_hours, supersedes_id FROM cancellation_policy_version";
     private final JdbcTemplate jdbc;
-    StayStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final com.transitandtile.notification.NotificationEvents notifications;
+    StayStore(JdbcTemplate jdbc,com.transitandtile.notification.NotificationEvents notifications) {
+        this.jdbc=jdbc;this.notifications=notifications;
+    }
 
     public PolicyVersion policy(long id) {
         if (id == PolicyVersion.STANDARD.id()) return PolicyVersion.STANDARD;
@@ -91,5 +94,6 @@ public class StayStore {
             VALUES (?,?,?,?)
             """, booking.getId(), booking.getEventVersion(), booking.getStatus().name(),
                 LocalDateTime.ofInstant(at, ZoneOffset.UTC));
+        notifications.stay(booking,at);
     }
 }

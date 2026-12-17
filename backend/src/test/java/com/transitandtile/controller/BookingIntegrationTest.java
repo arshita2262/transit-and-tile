@@ -84,6 +84,8 @@ class BookingIntegrationTest {
         // Clean up test bookings after each test to avoid cross-test interference.
         // The seeded data (hotels, room types) is left intact.
         sql.update("DELETE FROM booking_price_line");
+        sql.update("DELETE FROM notification_job");
+        sql.update("DELETE FROM booking_notice");
         sql.update("DELETE FROM stay_notification_intent");
         sql.update("DELETE FROM booking_status_history");
         bookingRepository.deleteAll();

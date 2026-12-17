@@ -115,6 +115,8 @@ class BookingConcurrencyTest {
         List<Booking> testBookings = bookingRepository.findByRoomTypeId(testRoomType.getId());
         for (var booking : testBookings) {
             sql.update("DELETE FROM booking_price_line WHERE booking_id=?",booking.getId());
+            sql.update("DELETE FROM notification_job WHERE booking_id=?",booking.getId());
+            sql.update("DELETE FROM booking_notice WHERE booking_id=?",booking.getId());
             sql.update("DELETE FROM stay_notification_intent WHERE booking_id=?",booking.getId());
             sql.update("DELETE FROM booking_status_history WHERE booking_id=?",booking.getId());
         }

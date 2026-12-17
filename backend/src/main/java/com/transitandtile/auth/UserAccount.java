@@ -28,6 +28,10 @@ public class UserAccount {
     @Column(name = "session_epoch", nullable = false)
     @org.hibernate.annotations.ColumnDefault("0")
     long sessionEpoch;
+    @Column(name = "stay_email_updates", nullable = false)
+    boolean stayEmailUpdates = true;
+    @Column(name = "pre_arrival_reminders", nullable = false)
+    boolean preArrivalReminders;
     @Version
     long version;
 }
