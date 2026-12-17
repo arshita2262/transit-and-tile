@@ -46,9 +46,10 @@ Install the following before running the application:
 | Java JDK | 17 or later |
 | Apache Maven | 3.9 or later |
 | MySQL Community Server | 8.0 or later |
-| Node.js | 18 or later |
-| npm | 9 or later |
+| Node.js | 24.x (see `.nvmrc`) |
+| npm | 11.x (bundled with Node.js 24) |
 
+```text
 TRANSIT_AND_TILE_workspace/
 ├── backend/
 │   ├── pom.xml
@@ -73,6 +74,7 @@ TRANSIT_AND_TILE_workspace/
 ├── .gitignore
 ├── README.md
 └── DESIGN.md
+```
 
 ## Database Setup
 
@@ -141,7 +143,9 @@ Open a second terminal from the project root:
 
 ```powershell
 cd frontend
-npm install
+node --version  # Expected: v24.x
+npm --version   # Expected: 11.x
+npm ci
 npm run dev
 ```
 
@@ -149,21 +153,23 @@ The frontend runs at:
 
 `http://localhost:5173`
 
-The Vite development server proxies API requests to the backend at port 8081.
+The Vite development server proxies API requests to the backend at port 8081. Use `npm ci` for a fresh checkout; use `npm install` only when intentionally updating dependencies or the lockfile.
 
 ## Running Tests
 
 ### Backend tests
 
-From the backend directory:
+Use a separate local MySQL database for tests. Create `transit_and_tile_test_db` using the same SQL as above, changing the database name. In the PowerShell session with your database connection variables set, run:
 
 ```powershell
-mvn clean test
+cd backend
+$env:DB_NAME = "transit_and_tile_test_db"
+mvn clean verify
 ```
 
 The test suite covers application context loading, controllers, services, repositories, booking integration, availability, and concurrency behaviour.
 
-**Note:** MySQL integration and concurrency tests require a running MySQL instance and the configured database credentials. H2 is used for the application context smoke test; it does not replace MySQL/InnoDB concurrency testing.
+**Note:** The concurrency test requires a running MySQL instance and the configured test database credentials. The other integration tests use in-memory H2, which does not verify MySQL/InnoDB locking. Do not point the full test suite at a shared or production database.
 
 ### Frontend linting
 
