@@ -1,5 +1,7 @@
 # Transit & Tile - Hotel Booking Portal
 
+[Local project walkthrough](docs/project-walkthrough.md) · [Phase 9 release preparation (no deployment)](docs/phase-9-release-readiness.md)
+
 A full-stack hotel booking application built with Java, Spring Boot, MySQL, React, and Vite. Travellers can search hotels, find live demo availability, reserve as a guest or with an account, manage a stay and save a destination postcard.
 
 ## Technology Stack
