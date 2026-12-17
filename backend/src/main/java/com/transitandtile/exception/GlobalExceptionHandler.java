@@ -163,6 +163,11 @@ public class GlobalExceptionHandler {
                 "This record changed. Reload and try again."));
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleUploadLimit() {
+        return ResponseEntity.status(413).body(new ErrorResponse(413, "PHOTO_TOO_LARGE", "Photo must be at most 5 MB."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
         log.error("Unhandled server error: {}", ex.getClass().getSimpleName());

@@ -19,9 +19,11 @@ import java.util.stream.Collectors;
 public class HotelService {
 
     private final HotelRepository hotelRepository;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public HotelService(HotelRepository hotelRepository) {
+    public HotelService(HotelRepository hotelRepository,org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.hotelRepository = hotelRepository;
+        this.jdbc=jdbc;
     }
 
     /**
@@ -65,7 +67,7 @@ public class HotelService {
                 hotel.getDescription(),
                 hotel.getAmenities(),
                 hotel.getRating(),
-                hotel.getImageUrls(),
+                images(hotel),
                 price,
                 roomName,
                 capacity
@@ -93,7 +95,7 @@ public class HotelService {
                 hotel.getDescription(),
                 hotel.getAmenities(),
                 hotel.getRating(),
-                hotel.getImageUrls(),
+                images(hotel),
                 hotel.getCheckInTime(),
                 hotel.getCheckOutTime(),
                 CancellationPolicy.descriptionFor(java.time.ZoneId.of(hotel.getHotelZone())),
@@ -103,5 +105,13 @@ public class HotelService {
                 hotel.getAddress(), hotel.getLatitude(), hotel.getLongitude(), hotel.getPropertyType(), hotel.getStars(),
                 hotel.getHotelZone()));
         return result;
+    }
+    private List<String> images(Hotel hotel) {
+        var rows=jdbc.queryForList("""
+            SELECT object_key FROM catalog_asset WHERE hotel_id=? AND active=TRUE ORDER BY position,asset_id
+            """,String.class,hotel.getId());
+        var combined=new java.util.LinkedHashSet<>(rows);
+        combined.addAll(hotel.getImageUrls());
+        return List.copyOf(combined);
     }
 }
