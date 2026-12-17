@@ -44,6 +44,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
      * Find booking by unique reference code.
      */
     Optional<Booking> findByBookingReference(String bookingReference);
+    Optional<Booking> findByBookingReferenceAndOwnerId(String bookingReference,Long ownerId);
     Optional<Booking> findByRequestKey(String requestKey);
     Optional<Booking> findByBookingReferenceAndOwnerIdIsNull(String reference);
 
