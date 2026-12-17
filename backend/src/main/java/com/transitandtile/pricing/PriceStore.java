@@ -22,6 +22,16 @@ public class PriceStore {
                 this::row,room,end,start);
     }
 
+    public java.util.Map<Long,List<PricingRule>> batchForDates(List<Long> rooms, LocalDate from, LocalDate until) {
+        if(rooms.isEmpty())return java.util.Map.of();
+        var rows=new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query(
+                RULE+" WHERE room_type_id IN (:ids) AND retired_at IS NULL AND starts_on<:until AND ends_before>:from ORDER BY rule_id LIMIT 20001",
+                java.util.Map.of("ids",rooms,"from",from,"until",until),this::row);
+        if(rows.size()>20_000)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                "Too many dated prices to verify. Narrow the dates or destination and retry.");
+        return rows.stream().collect(java.util.stream.Collectors.groupingBy(PricingRule::roomId));
+    }
+
     List<PricingRule> all(long room, long before, int size) {
         return jdbc.query(RULE + " WHERE room_type_id=? AND rule_id<? ORDER BY rule_id DESC LIMIT ?",this::row,room,before,size);
     }

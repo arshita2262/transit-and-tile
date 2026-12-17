@@ -57,23 +57,34 @@ public class RoomInventory {
         return nights;
     }
 
+    public record BlockedStay(LocalDate from,LocalDate until,int units) {}
+
     private List<Night> reservations(long room, LocalDate from, LocalDate to,int original) {
-        TreeMap<LocalDate,Delta> events=new TreeMap<>();
-        events.put(from,EMPTY);
         var stays = store == null ? bookings.findOverlappingStays(room, BookingStatus.CONFIRMED, from, to)
                 : bookings.findOccupiedNights(room, from, to, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN);
+        return timeline(from,to,original,stays,store==null?List.of():store.periods(room),
+                store==null?List.of():store.blocks(room,from,to).stream()
+                        .map(block->new BlockedStay(block.start(),block.effectiveEnd(),block.units())).toList());
+    }
+
+    public static Night tightestBatch(LocalDate from,LocalDate to,int original,
+            List<com.transitandtile.repository.projection.StayDates> stays,List<InventoryStore.Period> periods,List<BlockedStay> blocks) {
+        return timeline(from,to,original,stays,periods,blocks).stream().min(Comparator.comparingInt(Night::free)).orElseThrow();
+    }
+
+    private static List<Night> timeline(LocalDate from, LocalDate to,int original,
+            List<com.transitandtile.repository.projection.StayDates> stays,List<InventoryStore.Period> periods,List<BlockedStay> blocks) {
+        TreeMap<LocalDate,Delta> events=new TreeMap<>();
+        events.put(from,EMPTY);
         for(var stay:stays) add(events,from,to,stay.checkIn(),stay.checkOut(),1,0);
         int capacity=original;
         boolean recorded=false;
-        if(store!=null) {
-            for(var period:store.periods(room)) {
-                if(!period.effectiveFrom().isAfter(from)) {capacity=period.units();recorded=true;}
-                else if(period.effectiveFrom().isBefore(to))
-                    events.merge(period.effectiveFrom(),new Delta(0,0,period.units()),Delta::merge);
-            }
-            for(var block:store.blocks(room,from,to))
-                add(events,from,to,block.start(),block.effectiveEnd(),0,block.units());
+        for(var period:periods) {
+            if(!period.effectiveFrom().isAfter(from)) {capacity=period.units();recorded=true;}
+            else if(period.effectiveFrom().isBefore(to))
+                events.merge(period.effectiveFrom(),new Delta(0,0,period.units()),Delta::merge);
         }
+        for(var block:blocks) add(events,from,to,block.from(),block.until(),0,block.units());
         var output=new ArrayList<Night>();
         int reserved=0,blocked=0;
         for(var entry:events.entrySet()) {

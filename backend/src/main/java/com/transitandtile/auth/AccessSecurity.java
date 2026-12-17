@@ -48,7 +48,7 @@ class AccessSecurity {
                 .authorizeHttpRequests(routes -> routes
                         .requestMatchers("/api/bookings", "/api/bookings/**").denyAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/hotels", "/api/hotels/**", "/api/v1/hotels/**", "/api/v1/rooms/**", "/api/v1/catalog-media/**", "/api/v1/session").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/hotels", "/api/hotels/**", "/api/v1/hotels/**", "/api/v1/hotel-search", "/api/v1/rooms/**", "/api/v1/catalog-media/**", "/api/v1/session").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/logout", "/api/v1/guest/challenges", "/api/v1/guest/verify",
                                 "/api/v1/bookings", "/api/v1/quotes").permitAll()
