@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * MockMvc slice test for BookingController.
  * Uses @WebMvcTest to test the HTTP layer with BookingService mocked.
  */
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(BookingController.class)
 class BookingControllerTest {
 

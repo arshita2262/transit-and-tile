@@ -47,7 +47,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest
 @Tag("concurrency")
+@org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "TT_CI_MYSQL_FRESH_URL",
+        matches = "jdbc:mysql://127\\.0\\.0\\.1:[0-9]+/transit_and_tile_test_db\\?.+")
 class BookingConcurrencyTest {
+    @org.springframework.test.context.DynamicPropertySource
+    static void isolatedMySql(org.springframework.test.context.DynamicPropertyRegistry properties) {
+        properties.add("spring.datasource.url", () -> System.getenv("TT_CI_MYSQL_FRESH_URL"));
+        properties.add("spring.datasource.username", () -> "transit_ci");
+        properties.add("spring.datasource.password", () -> "transit_ci_local_only");
+        properties.add("spring.flyway.user", () -> "transit_ci");
+        properties.add("spring.flyway.password", () -> "transit_ci_local_only");
+    }
+
 
     @Autowired
     private BookingService bookingService;

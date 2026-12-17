@@ -1,6 +1,6 @@
 # Transit & Tile - Hotel Booking Portal
 
-A full-stack hotel booking application built with Java, Spring Boot, MySQL, React, and Vite. Users can search hotels, check room availability, make reservations, view booking details, and cancel bookings.
+A full-stack hotel booking application built with Java, Spring Boot, MySQL, React, and Vite. Travellers can search hotels, find live demo availability, reserve as a guest or with an account, manage a stay and save a destination postcard.
 
 ## Technology Stack
 
@@ -22,11 +22,12 @@ A full-stack hotel booking application built with Java, Spring Boot, MySQL, Reac
 - Create bookings with customer details.
 - Generate a unique booking reference for each reservation.
 - Calculate booking prices on the backend.
-- Open the active reservation directly in My Bookings. For a new session or another device, use Find a booking with the booking reference and email.
+- Open Manage booking immediately after guest checkout. Recover an earlier guest stay on another device with a code delivered to its booking email. Cancellation requires a fresh guest code.
+- Sign in to see an account’s own booking history and edit its name or phone. Existing guest bookings are not claimed by matching email.
 - Cancel confirmed reservations at no charge at least 24 hours before the hotel’s check-in time (IST).
 - View booking confirmation as a travel-themed postcard.
 - Download the booking confirmation postcard as a PNG image.
-- View and filter bookings in the My Bookings section.
+- Filter account bookings by upcoming/current, past, and cancelled. A past stay is not proof of check-out.
 
 ## Application Screens
 
@@ -78,21 +79,15 @@ TRANSIT_AND_TILE_workspace/
 
 ## Database Setup
 
-1. Start your MySQL server.
-2. Create the application database:
+1. Start local MySQL. For a first preview, create a new empty schema:
 
 ```sql
-CREATE DATABASE IF NOT EXISTS transit_and_tile_db
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE transit_and_tile_phase1_preview
+CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-3. The backend automatically executes the following SQL scripts at startup:
-
-- `backend/src/main/resources/schema.sql` - Creates the HOTEL, ROOM_TYPE, and BOOKING tables.
-- `backend/src/main/resources/data.sql` - Inserts five sample hotels and their corresponding room categories.
-
-The database contains one room category per hotel in the current implementation.
+2. On startup Flyway applies the exact original schema (V1) and additive accounts/guest-access changes (V2). Only the opt-in loopback `local` profile loads the five demo hotels. Each still has one room category.
+3. **Do not point the new app at your existing booking schema before making and verifying a backup.** Automatic baselining is disabled. For a populated database, follow [the Phase 1 migration procedure](docs/phase-1-accounts.md), first on a copy.
 
 ## Environment Variables
 
@@ -115,7 +110,8 @@ Open PowerShell and set the variables:
 ```powershell
 $env:DB_HOST = "localhost"
 $env:DB_PORT = "3306"
-$env:DB_NAME = "transit_and_tile_db"
+$env:DB_NAME = "transit_and_tile_phase1_preview"
+$env:SPRING_PROFILES_ACTIVE = "local"
 $env:DB_USERNAME = "root"
 $env:DB_PASSWORD = "your_mysql_password"
 ```
@@ -135,7 +131,7 @@ The Spring Boot application starts at:
 
 `http://localhost:8081`
 
-Keep the backend terminal running.
+Keep the backend terminal running. For guest verification, run a local test mail sink with SMTP on port 1025 (or set `SMTP_PORT`). Use fictional addresses. A customer can sign in without this sink, but guest recovery will not work without a mail delivery service.
 
 ## Running the Frontend
 
@@ -159,17 +155,16 @@ The Vite development server proxies API requests to the backend at port 8081. Us
 
 ### Backend tests
 
-Use a separate local MySQL database for tests. Create `transit_and_tile_test_db` using the same SQL as above, changing the database name. In the PowerShell session with your database connection variables set, run:
+By default, the tests that use storage run with an isolated in-memory H2 database. Run the suite from `backend`:
 
 ```powershell
 cd backend
-$env:DB_NAME = "transit_and_tile_test_db"
 mvn clean verify
 ```
 
 The test suite covers application context loading, controllers, services, repositories, booking integration, availability, and concurrency behaviour.
 
-**Note:** The concurrency test requires a running MySQL instance and the configured test database credentials. The other integration tests use in-memory H2, which does not verify MySQL/InnoDB locking. Do not point the full test suite at a shared or production database.
+**Note:** The concurrency tests default to skipped outside the explicit isolated MySQL CI fixture. The local account/guest and migration tests use in-memory H2 unless launched in the disposable CI configuration. H2 does not verify MySQL/InnoDB locking. Do not point the full test suite at a shared or production database.
 
 ### Frontend linting
 
@@ -189,7 +184,7 @@ npm run build
 
 GitHub Actions runs on pushes and pull requests. It verifies the Java 17 backend with a disposable MySQL 8.4 service and runs a clean install, production build, and lint with Node 24. The workflow uses only test-database credentials and does not deploy anything.
 
-For a browser smoke check, use fictional guest details: search with future dates, reserve a stay, download the PNG postcard, and open Manage booking without a separate lookup. In a new tab, verify that Find a booking works with the reference and email. Cancel before the cutoff and check that availability increases.
+For a browser smoke check, use fictional guest details: search with future dates, reserve a stay, download the PNG postcard, and open Manage booking without a separate lookup. In a new tab, verify that Find a booking sends a code to your test mail sink. Enter the code, request and enter a fresh cancellation code, and check inventory after cancelling. Verify account history separately with two fictional accounts.
 
 ## Design and Implementation
 
@@ -201,20 +196,20 @@ For a browser smoke check, use fictional guest details: search with future dates
 - The frontend communicates with the backend through HTTP requests.
 - The booking confirmation postcard provides a downloadable visual summary of the reservation.
 
-For further details about the architecture, database design, API design, booking logic, assumptions, and limitations, see `DESIGN.md`.
+For the original design and constraints, see `DESIGN.md`. For the current Phase 1 identity, API, config and rollout contract, see [Phase 1 accounts and guest access](docs/phase-1-accounts.md).
 
 ## Assumptions and Limitations
 
 - The application uses fictional sample hotel data for demonstration.
 - Each hotel currently has one room category.
-- User authentication and online payment processing are not implemented.
-- Booking lookup uses a booking reference and the associated email address.
+- Local customer authentication is available. Payments, public deployment, and administrative operations are not part of Phase 1.
+- Historical guest stays remain guests; an account cannot claim them by contact match. Mailbox verification applies to guest stay recovery, not account registration.
 - The application is a demonstration project and is not configured as a production hotel reservation platform.
 - The postcard's weather information is illustrative and should not be treated as a live weather forecast.
 
 ## Future Improvements
 
-- Add customer authentication and account management.
+- Rehearse migration, recoverability and stronger authentication before a public release.
 - Integrate a secure payment gateway.
 - Support multiple room categories and room-level inventory.
 - Add hotel and booking administration features.

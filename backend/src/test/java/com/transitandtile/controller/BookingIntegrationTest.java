@@ -39,8 +39,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Concurrency is validated separately in BookingConcurrencyTest against real MySQL.
  */
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 @TestPropertySource(properties = {
+    "spring.flyway.enabled=false",
+    "spring.profiles.active=ci",
     "spring.datasource.url=jdbc:h2:mem:booking_integration_db;DB_CLOSE_DELAY=-1;MODE=MySQL",
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.datasource.username=sa",
@@ -107,7 +109,7 @@ class BookingIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.bookingReference", notNullValue()))
-                .andExpect(jsonPath("$.bookingReference", matchesPattern("TT-[A-Z]+-\\d{4}")))
+                .andExpect(jsonPath("$.bookingReference", matchesPattern("TT-[A-Z]+-[0-9A-F]{20}")))
                 .andExpect(jsonPath("$.status", is("CONFIRMED")))
                 .andExpect(jsonPath("$.hotelName", is("The Grand Heritage Haveli")))
                 .andExpect(jsonPath("$.roomName", is("Royal Deluxe Haveli Room")))

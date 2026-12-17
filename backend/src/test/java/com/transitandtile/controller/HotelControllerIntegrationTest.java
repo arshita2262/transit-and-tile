@@ -36,8 +36,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * HTTP Request -> Controller -> Service -> Repository -> Database -> DTO -> JSON
  */
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(addFilters = false)
 @TestPropertySource(properties = {
+    "spring.flyway.enabled=false",
+    "spring.profiles.active=ci",
     "spring.datasource.url=jdbc:h2:mem:hotel_integration_db;DB_CLOSE_DELAY=-1;MODE=MySQL",
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.datasource.username=sa",
