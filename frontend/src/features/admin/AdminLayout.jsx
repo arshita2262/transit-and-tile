@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import Arrivals from './Arrivals';
+import { CancellationPolicies } from './PolicyPanels';
 import { Link,Navigate,NavLink,Route,Routes } from 'react-router-dom';
 import { useSession } from '../account/SessionContext';
 import { formatCurrency,getTodayString } from '../../utils/dateUtils';
@@ -145,7 +147,7 @@ export default function AdminLayout() {
       <div className="small text-primary fw-semibold text-uppercase">Transit &amp; Tile · Platform administration</div>
       <h1 className="h2">Staff workspace</h1>
       <nav className="d-flex gap-2 flex-wrap mt-3" aria-label="Staff sections">
-        {[['/admin','Overview'],['/admin/hotels','Properties'],['/admin/users','Customers'],['/admin/audit','Audit log']].map(([path,label])=>
+        {[['/admin','Overview'],['/admin/hotels','Properties'],['/admin/stays','Arrivals and departures'],['/admin/policies','Cancellation policies'],['/admin/users','Customers'],['/admin/audit','Audit log']].map(([path,label])=>
           <NavLink end={path==='/admin'} className={({isActive})=>`btn ${isActive?'btn-tt-primary':'btn-tt-outline'}`}
             to={path} key={path}>{label}</NavLink>)}
       </nav>
@@ -156,6 +158,8 @@ export default function AdminLayout() {
       <Route path="hotels" element={<PropertyList />} />
       <Route path="hotels/new" element={<NewProperty />} />
       <Route path="hotels/:id" element={<PropertyDetail />} />
+      <Route path="stays" element={<Arrivals />} />
+      <Route path="policies" element={<CancellationPolicies />} />
       <Route path="users" element={<Customers />} />
       <Route path="audit" element={<AuditStream />} />
       <Route path="*" element={<Navigate to="/admin" replace />} />

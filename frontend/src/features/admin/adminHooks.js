@@ -20,11 +20,11 @@ export function useStaffRead(path, revision = 0) {
 export function useStaffWrite(onDone) {
   const [pending, setPending] = useState(false);
   const [notice,setNotice] = useState(null);
-  async function run(path, method, body, ok) {
+  async function run(path, method, body, ok, extraHeaders) {
     setPending(true);
     setNotice(null);
     try {
-      const result = await adminChange(path,method,body);
+      const result = await adminChange(path,method,body,extraHeaders);
       setNotice({ text: ok });
       onDone?.(result);
       return result;

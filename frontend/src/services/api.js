@@ -139,9 +139,9 @@ export const createBooking = (data, key) => change('/bookings', 'POST', data, { 
 export const getBooking = (reference) => apiFetch('/v1/bookings/' + encodeURIComponent(reference), { cache: 'no-store' });
 export const issueChallenge = (data) => change('/guest/challenges', 'POST', data);
 export const proveChallenge = (challengeId, code) => change('/guest/verify', 'POST', { challengeId, code });
-export const cancelBooking = (reference) => change('/bookings/' + encodeURIComponent(reference) + '/cancel', 'POST');
+export const cancelBooking = (reference, version, key) => change('/bookings/' + encodeURIComponent(reference) + '/cancel', 'POST', { version, acceptedFee: 0 }, { 'Idempotency-Key': key });
 
 export const adminRead = (path, signal) => apiFetch('/v1/admin' + path, { cache: 'no-store', signal });
-export const adminChange = (path, method, data) => change('/admin' + path, method, data);
+export const adminChange = (path, method, data, extraHeaders) => change('/admin' + path, method, data, extraHeaders);
 
 export { apiFetch };
