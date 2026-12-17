@@ -190,7 +190,7 @@ npm run build
 - The backend exposes REST APIs for hotel search, availability, booking, reservation lookup, and cancellation.
 - Spring Data JPA and Hibernate handle database persistence.
 - Booking prices are calculated by the backend using the selected room's price and stay duration.
-- Availability checks consider overlapping booking dates.
+- Availability uses the busiest night of the requested stay. A room can be reserved only when there is capacity on every night.
 - Pessimistic database locking is used in the booking flow to protect room inventory during concurrent booking attempts.
 - The frontend communicates with the backend through HTTP requests.
 - The booking confirmation postcard provides a downloadable visual summary of the reservation.

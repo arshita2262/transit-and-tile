@@ -260,7 +260,7 @@ Date validation uses the Asia/Kolkata timezone.
 
 
 
-The application counts overlapping CONFIRMED bookings for the requested room category.
+The application loads date intervals for overlapping CONFIRMED bookings and calculates the busiest night in the requested range. Each booking occupies one unit of room-category inventory on every night from check-in up to (but not including) check-out.
 
 
 
@@ -292,7 +292,7 @@ Available rooms are calculated as:
 
 
 
-`Available Rooms = Total Rooms - Overlapping Confirmed Bookings`
+`Available Rooms = Total Rooms - Peak Confirmed Occupancy on Any Requested Night`
 
 
 
@@ -340,7 +340,7 @@ During booking creation:
 
 2\. It obtains a pessimistic write lock on the relevant ROOM\_TYPE database row using Spring Data JPA's PESSIMISTIC\_WRITE lock mode.
 
-3\. It checks overlapping confirmed bookings while holding the lock.
+3\. It runs the same busiest-night calculation as the availability endpoint while holding the lock.
 
 4\. If inventory is available, it calculates the final price.
 

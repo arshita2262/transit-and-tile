@@ -4,6 +4,7 @@ import com.transitandtile.entity.Booking;
 import com.transitandtile.entity.BookingStatus;
 import com.transitandtile.entity.Hotel;
 import com.transitandtile.entity.RoomType;
+import com.transitandtile.repository.projection.StayDates;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,7 +109,7 @@ class RepositoryIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should persist Booking with historical price snapshot and count overlaps")
+    @DisplayName("Should persist booking price snapshot and return overlapping dates")
     void shouldPersistBookingWithPriceSnapshot() {
         Hotel hotel = hotelRepository.save(new Hotel(
             "Kerala Palms", "Munnar, Kerala", "Tea plantation resort",
@@ -141,33 +142,33 @@ class RepositoryIntegrationTest {
         assertEquals(new BigDecimal("12000.00"), savedBooking.getTotalAmount());
 
         // Overlap verification: stay [2026-12-02 to 2026-12-05] overlaps [2026-12-01 to 2026-12-04]
-        long countOverlap = bookingRepository.countOverlappingBookings(
+        List<StayDates> overlapping = bookingRepository.findOverlappingStays(
             room.getId(),
             BookingStatus.CONFIRMED,
             LocalDate.of(2026, 12, 2),
             LocalDate.of(2026, 12, 5)
         );
-        assertEquals(1, countOverlap);
+        assertEquals(List.of(new StayDates(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 4))), overlapping);
 
         // Boundary test: check-out equals check-in [2026-12-04 to 2026-12-07] does NOT overlap
-        long countAdjacent = bookingRepository.countOverlappingBookings(
+        List<StayDates> adjacent = bookingRepository.findOverlappingStays(
             room.getId(),
             BookingStatus.CONFIRMED,
             LocalDate.of(2026, 12, 4),
             LocalDate.of(2026, 12, 7)
         );
-        assertEquals(0, countAdjacent);
+        assertTrue(adjacent.isEmpty());
 
         // Cancelled bookings do not count
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
 
-        long countAfterCancel = bookingRepository.countOverlappingBookings(
+        List<StayDates> afterCancel = bookingRepository.findOverlappingStays(
             room.getId(),
             BookingStatus.CONFIRMED,
             LocalDate.of(2026, 12, 2),
             LocalDate.of(2026, 12, 5)
         );
-        assertEquals(0, countAfterCancel);
+        assertTrue(afterCancel.isEmpty());
     }
 }

@@ -1,12 +1,10 @@
 package com.transitandtile.service;
 
 import com.transitandtile.dto.response.AvailabilityResponse;
-import com.transitandtile.entity.BookingStatus;
 import com.transitandtile.entity.Hotel;
 import com.transitandtile.entity.RoomType;
 import com.transitandtile.exception.InvalidDateRangeException;
 import com.transitandtile.exception.ResourceNotFoundException;
-import com.transitandtile.repository.BookingRepository;
 import com.transitandtile.repository.HotelRepository;
 import com.transitandtile.repository.RoomTypeRepository;
 import org.springframework.stereotype.Service;
@@ -26,14 +24,14 @@ public class AvailabilityService {
 
     private final HotelRepository hotelRepository;
     private final RoomTypeRepository roomTypeRepository;
-    private final BookingRepository bookingRepository;
+    private final RoomInventory roomInventory;
 
     public AvailabilityService(HotelRepository hotelRepository,
                                RoomTypeRepository roomTypeRepository,
-                               BookingRepository bookingRepository) {
+                               RoomInventory roomInventory) {
         this.hotelRepository = hotelRepository;
         this.roomTypeRepository = roomTypeRepository;
-        this.bookingRepository = bookingRepository;
+        this.roomInventory = roomInventory;
     }
 
     /**
@@ -43,7 +41,7 @@ public class AvailabilityService {
      * existing.checkIn < requested.checkOut AND existing.checkOut > requested.checkIn
      *
      * Check-out day is available for another guest's check-in (half-open interval).
-     * Only CONFIRMED bookings count; CANCELLED bookings are excluded.
+     * Room availability is determined by the busiest night among CONFIRMED bookings.
      *
      * @param hotelId  ID of the hotel to check
      * @param checkIn  requested check-in date
@@ -65,14 +63,7 @@ public class AvailabilityService {
         long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
         int totalRooms = roomType.getTotalRooms();
 
-        long overlappingBookings = bookingRepository.countOverlappingBookings(
-                roomType.getId(),
-                BookingStatus.CONFIRMED,
-                checkIn,
-                checkOut
-        );
-
-        int bookedRooms = (int) overlappingBookings;
+        int bookedRooms = roomInventory.peakBookedRooms(roomType.getId(), checkIn, checkOut);
         int availableRooms = Math.max(0, totalRooms - bookedRooms);
         boolean isAvailable = availableRooms >= 1;
         String status = isAvailable ? "Available" : "Sold Out";

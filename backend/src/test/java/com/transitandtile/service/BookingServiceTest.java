@@ -8,6 +8,7 @@ import com.transitandtile.exception.ResourceNotFoundException;
 import com.transitandtile.exception.RoomNotAvailableException;
 import com.transitandtile.repository.BookingRepository;
 import com.transitandtile.repository.RoomTypeRepository;
+import com.transitandtile.repository.projection.StayDates;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -50,7 +53,8 @@ class BookingServiceTest {
 
     @BeforeEach
     void setUp() {
-        bookingService = new BookingService(roomTypeRepository, bookingRepository, referenceGenerator);
+        bookingService = new BookingService(roomTypeRepository, bookingRepository, referenceGenerator,
+                new RoomInventory(bookingRepository));
 
         hotel = new Hotel("Test Hotel", "Candolim, Goa", "A beautiful hotel",
                 java.util.List.of("Pool", "Wi-Fi"), new BigDecimal("4.5"),
@@ -81,8 +85,8 @@ class BookingServiceTest {
                 "priya@example.com", "+919876543210", checkIn, checkOut);
 
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(eq(1L), eq(BookingStatus.CONFIRMED),
-                eq(checkIn), eq(checkOut))).thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(eq(1L), eq(BookingStatus.CONFIRMED),
+                eq(checkIn), eq(checkOut))).thenReturn(List.of());
         when(referenceGenerator.generate("Candolim, Goa")).thenReturn("TT-GOA-4891");
         when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> {
             Booking b = inv.getArgument(0);
@@ -112,7 +116,7 @@ class BookingServiceTest {
                 "rahul@example.com", "+919876543211", checkIn, checkOut);
 
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(any(), any(), any(), any())).thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(any(), any(), any(), any())).thenReturn(List.of());
         when(referenceGenerator.generate(any())).thenReturn("TT-GOA-1234");
         when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> {
             Booking b = inv.getArgument(0);
@@ -136,7 +140,7 @@ class BookingServiceTest {
                 "  Test.Email@EXAMPLE.COM  ", "+919876543210", checkIn, checkOut);
 
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(any(), any(), any(), any())).thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(any(), any(), any(), any())).thenReturn(List.of());
         when(referenceGenerator.generate(any())).thenReturn("TT-GOA-5678");
 
         ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
@@ -161,7 +165,7 @@ class BookingServiceTest {
                 "test@example.com", "+919876543210", checkIn, checkOut);
 
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(any(), any(), any(), any())).thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(any(), any(), any(), any())).thenReturn(List.of());
         when(referenceGenerator.generate(any())).thenReturn("TT-GOA-9999");
 
         ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
@@ -258,7 +262,7 @@ class BookingServiceTest {
 
         // All 5 rooms are booked
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(any(), any(), any(), any())).thenReturn(5L);
+        when(bookingRepository.findOverlappingStays(any(), any(), any(), any())).thenReturn(Collections.nCopies(5, new StayDates(checkIn, checkOut)));
 
         assertThatThrownBy(() -> bookingService.createBooking(request))
                 .isInstanceOf(RoomNotAvailableException.class)
@@ -266,7 +270,7 @@ class BookingServiceTest {
     }
 
     @Test
-    @DisplayName("createBooking: exactly totalRooms overlapping rejects (boundary: >= not >)")
+    @DisplayName("createBooking: exactly totalRooms occupied on one night rejects (boundary: >= not >)")
     void shouldRejectWhenOverlappingEqualsTotal() {
         LocalDate checkIn = LocalDate.now().plusDays(10);
         LocalDate checkOut = checkIn.plusDays(2);
@@ -276,15 +280,15 @@ class BookingServiceTest {
 
         // Exactly 5 out of 5 rooms occupied
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(any(), any(), any(), any()))
-                .thenReturn((long) roomType.getTotalRooms());
+        when(bookingRepository.findOverlappingStays(any(), any(), any(), any()))
+                .thenReturn(Collections.nCopies(roomType.getTotalRooms(), new StayDates(checkIn, checkOut)));
 
         assertThatThrownBy(() -> bookingService.createBooking(request))
                 .isInstanceOf(RoomNotAvailableException.class);
     }
 
     @Test
-    @DisplayName("createBooking: CANCELLED bookings are not counted (count returns 0 for CONFIRMED)")
+    @DisplayName("createBooking: CANCELLED bookings are not counted (no CONFIRMED stays match)")
     void cancelledBookingsShouldNotConsumeInventory() {
         LocalDate checkIn = LocalDate.now().plusDays(10);
         LocalDate checkOut = checkIn.plusDays(2);
@@ -294,8 +298,8 @@ class BookingServiceTest {
 
         // 0 CONFIRMED bookings (cancelled ones are not passed to this query)
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(eq(1L), eq(BookingStatus.CONFIRMED),
-                any(), any())).thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(eq(1L), eq(BookingStatus.CONFIRMED),
+                any(), any())).thenReturn(List.of());
         when(referenceGenerator.generate(any())).thenReturn("TT-GOA-7777");
         when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> {
             Booking b = inv.getArgument(0);
@@ -308,7 +312,7 @@ class BookingServiceTest {
                 .doesNotThrowAnyException();
 
         // Verify query was called with CONFIRMED status only
-        verify(bookingRepository).countOverlappingBookings(1L, BookingStatus.CONFIRMED,
+        verify(bookingRepository).findOverlappingStays(1L, BookingStatus.CONFIRMED,
                 checkIn, checkOut);
     }
 
@@ -326,7 +330,7 @@ class BookingServiceTest {
                 "retry@example.com", "+919876543210", checkIn, checkOut);
 
         when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
-        when(bookingRepository.countOverlappingBookings(any(), any(), any(), any())).thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(any(), any(), any(), any())).thenReturn(List.of());
         when(referenceGenerator.generate(any()))
                 .thenReturn("TT-GOA-1111")  // attempt 1 - collides
                 .thenReturn("TT-GOA-2222"); // attempt 2 - succeeds

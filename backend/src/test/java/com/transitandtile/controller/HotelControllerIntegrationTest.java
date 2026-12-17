@@ -2,8 +2,10 @@ package com.transitandtile.controller;
 
 import com.transitandtile.entity.Booking;
 import com.transitandtile.entity.BookingStatus;
+import com.transitandtile.entity.Hotel;
 import com.transitandtile.entity.RoomType;
 import com.transitandtile.repository.BookingRepository;
+import com.transitandtile.repository.HotelRepository;
 import com.transitandtile.repository.RoomTypeRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,13 +15,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -52,6 +61,9 @@ class HotelControllerIntegrationTest {
 
     @Autowired
     private BookingRepository bookingRepository;
+
+    @Autowired
+    private HotelRepository hotelRepository;
 
     @Test
     @DisplayName("GET /api/hotels should return all 5 seeded hotels")
@@ -215,4 +227,103 @@ class HotelControllerIntegrationTest {
                 .andExpect(jsonPath("$.code", is("INVALID_REQUEST_PARAMETER")))
                 .andExpect(jsonPath("$.message", containsString("Expected format: YYYY-MM-DD")));
     }
+
+    @Test
+    @Transactional
+    @DisplayName("A two-night stay can be booked when different guests occupy one room each night")
+    void shouldBookMultiNightStayWhenCapacityRemainsEveryNight() {
+        RoomType room = createTwoRoomFixture();
+        LocalDate first = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(80);
+        LocalDate second = first.plusDays(1);
+        LocalDate checkout = first.plusDays(2);
+        saveInventoryBooking(room, "TT-TEST-7001", first, second, BookingStatus.CONFIRMED);
+        saveInventoryBooking(room, "TT-TEST-7002", second, checkout, BookingStatus.CONFIRMED);
+        saveInventoryBooking(room, "TT-TEST-7003", first, checkout, BookingStatus.CANCELLED);
+        saveInventoryBooking(room, "TT-TEST-7004", first.minusDays(1), first, BookingStatus.CONFIRMED);
+        saveInventoryBooking(room, "TT-TEST-7005", checkout, checkout.plusDays(1), BookingStatus.CONFIRMED);
+
+        assertAll(
+                () -> assertInventory(room, first, checkout, 1, 1, true),
+                () -> mockMvc.perform(post("/api/bookings")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(bookingBody(room, first, checkout)))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.status", is("CONFIRMED")))
+        );
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("One sold-out night blocks the whole stay until cancellation releases inventory")
+    void shouldRejectMultiNightStayWhenEvenOneNightIsFull() throws Exception {
+        RoomType room = createTwoRoomFixture();
+        LocalDate first = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(90);
+        LocalDate second = first.plusDays(1);
+        LocalDate checkout = first.plusDays(2);
+        saveInventoryBooking(room, "TT-TEST-7011", second, checkout, BookingStatus.CONFIRMED);
+        saveInventoryBooking(room, "TT-TEST-7012", second, checkout, BookingStatus.CONFIRMED);
+
+        assertInventory(room, first, checkout, 2, 0, false);
+        mockMvc.perform(post("/api/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bookingBody(room, first, checkout)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code", is("NO_ROOMS_AVAILABLE")));
+
+        mockMvc.perform(patch("/api/bookings/TT-TEST-7012/cancel")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"inventory-fixture@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("CANCELLED")));
+        assertInventory(room, first, checkout, 1, 1, true);
+        mockMvc.perform(post("/api/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bookingBody(room, first, checkout)))
+                .andExpect(status().isCreated());
+    }
+
+    private RoomType createTwoRoomFixture() {
+        Hotel hotel = hotelRepository.save(new Hotel(
+                "Availability Test Hotel", "Inventory Test", "Two-room test fixture",
+                List.of(), new BigDecimal("4.0"), List.of(),
+                LocalTime.of(14, 0), LocalTime.of(11, 0), "Test policy"
+        ));
+        return roomTypeRepository.save(new RoomType(
+                hotel, "Inventory Test Room", "Two identical rooms",
+                new BigDecimal("3000.00"), 2, 2
+        ));
+    }
+
+    private void saveInventoryBooking(RoomType room, String reference, LocalDate from, LocalDate to,
+                                      BookingStatus status) {
+        bookingRepository.saveAndFlush(new Booking(
+                room, reference, "Inventory Test Guest", "inventory-fixture@example.com", "+910000000000",
+                from, to, new BigDecimal("3000.00"), new BigDecimal("3000.00"), status, LocalDateTime.now()
+        ));
+    }
+
+    private void assertInventory(RoomType room, LocalDate from, LocalDate to, int booked, int available,
+                                 boolean canBook) throws Exception {
+        mockMvc.perform(get("/api/hotels/{hotelId}/availability", room.getHotel().getId())
+                        .param("checkIn", from.toString())
+                        .param("checkOut", to.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookedRooms", is(booked)))
+                .andExpect(jsonPath("$.availableRooms", is(available)))
+                .andExpect(jsonPath("$.available", is(canBook)));
+    }
+
+    private String bookingBody(RoomType room, LocalDate from, LocalDate to) {
+        return """
+                {
+                  "roomTypeId": %d,
+                  "customerName": "Inventory Review Guest",
+                  "email": "inventory-request@example.com",
+                  "phone": "+910000000000",
+                  "checkIn": "%s",
+                  "checkOut": "%s"
+                }
+                """.formatted(room.getId(), from, to);
+    }
+
 }

@@ -47,13 +47,16 @@ public class BookingService {
     private final RoomTypeRepository roomTypeRepository;
     private final BookingRepository bookingRepository;
     private final BookingReferenceGenerator referenceGenerator;
+    private final RoomInventory roomInventory;
 
     public BookingService(RoomTypeRepository roomTypeRepository,
                           BookingRepository bookingRepository,
-                          BookingReferenceGenerator referenceGenerator) {
+                          BookingReferenceGenerator referenceGenerator,
+                          RoomInventory roomInventory) {
         this.roomTypeRepository = roomTypeRepository;
         this.bookingRepository = bookingRepository;
         this.referenceGenerator = referenceGenerator;
+        this.roomInventory = roomInventory;
     }
 
     /**
@@ -85,14 +88,10 @@ public class BookingService {
         Hotel hotel = roomType.getHotel();
 
         // Recheck availability while holding the lock.
-        long overlapping = bookingRepository.countOverlappingBookings(
-                roomType.getId(),
-                BookingStatus.CONFIRMED,
-                request.getCheckIn(),
-                request.getCheckOut()
-        );
+        int peakBookedRooms = roomInventory.peakBookedRooms(
+                roomType.getId(), request.getCheckIn(), request.getCheckOut());
 
-        if (overlapping >= roomType.getTotalRooms()) {
+        if (peakBookedRooms >= roomType.getTotalRooms()) {
             throw new RoomNotAvailableException(
                     "No rooms are available for the selected dates. All " +
                     roomType.getTotalRooms() + " room(s) are booked."

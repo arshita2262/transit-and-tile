@@ -14,6 +14,7 @@ public class AvailabilityResponse {
     private LocalDate checkOut;
     private long nights;
     private int totalRooms;
+    // Number of booked rooms on the busiest night of the requested stay.
     private int bookedRooms;
     private int availableRooms;
     private boolean available;

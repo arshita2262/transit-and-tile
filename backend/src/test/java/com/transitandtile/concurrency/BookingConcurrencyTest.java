@@ -165,10 +165,10 @@ class BookingConcurrencyTest {
                 .isEqualTo(0);
 
         // Verify the actual DB has exactly 1 CONFIRMED booking
-        long confirmedCount = bookingRepository.countOverlappingBookings(
-                testRoomType.getId(), BookingStatus.CONFIRMED, TEST_CHECK_IN, TEST_CHECK_OUT);
+        int confirmedCount = bookingRepository.findOverlappingStays(
+                testRoomType.getId(), BookingStatus.CONFIRMED, TEST_CHECK_IN, TEST_CHECK_OUT).size();
         assertThat(confirmedCount)
                 .as("Database must contain exactly 1 CONFIRMED booking")
-                .isEqualTo(1L);
+                .isEqualTo(1);
     }
 }

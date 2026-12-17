@@ -9,17 +9,18 @@ import com.transitandtile.exception.ResourceNotFoundException;
 import com.transitandtile.repository.BookingRepository;
 import com.transitandtile.repository.HotelRepository;
 import com.transitandtile.repository.RoomTypeRepository;
+import com.transitandtile.repository.projection.StayDates;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,7 +41,6 @@ class AvailabilityServiceTest {
     @Mock
     private BookingRepository bookingRepository;
 
-    @InjectMocks
     private AvailabilityService availabilityService;
 
     private Hotel testHotel;
@@ -52,6 +52,8 @@ class AvailabilityServiceTest {
 
     @BeforeEach
     void setUp() {
+        availabilityService = new AvailabilityService(hotelRepository, roomTypeRepository,
+                new RoomInventory(bookingRepository));
         testHotel = new Hotel(
                 "The Grand Heritage Haveli",
                 "Jaipur, Rajasthan",
@@ -81,8 +83,8 @@ class AvailabilityServiceTest {
     @DisplayName("1. All rooms available: 0 bookings -> availableRooms == totalRooms, isAvailable == true")
     void shouldReturnAllRoomsAvailableWhenNoBookings() {
         when(hotelRepository.findById(1L)).thenReturn(Optional.of(testHotel));
-        when(bookingRepository.countOverlappingBookings(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
-                .thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
+                .thenReturn(List.of());
 
         AvailabilityResponse response = availabilityService.checkAvailability(1L, checkIn, checkOut);
 
@@ -104,8 +106,8 @@ class AvailabilityServiceTest {
     @DisplayName("2. Some rooms booked: 3 of 8 booked -> availableRooms == 5, isAvailable == true")
     void shouldReturnCorrectAvailabilityWhenSomeRoomsBooked() {
         when(hotelRepository.findById(1L)).thenReturn(Optional.of(testHotel));
-        when(bookingRepository.countOverlappingBookings(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
-                .thenReturn(3L);
+        when(bookingRepository.findOverlappingStays(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
+                .thenReturn(Collections.nCopies(3, new StayDates(checkIn, checkOut)));
 
         AvailabilityResponse response = availabilityService.checkAvailability(1L, checkIn, checkOut);
 
@@ -122,8 +124,8 @@ class AvailabilityServiceTest {
     @DisplayName("3. All rooms booked: 8 of 8 booked -> availableRooms == 0, isAvailable == false, status == 'Sold Out'")
     void shouldReturnSoldOutWhenAllRoomsBooked() {
         when(hotelRepository.findById(1L)).thenReturn(Optional.of(testHotel));
-        when(bookingRepository.countOverlappingBookings(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
-                .thenReturn(8L);
+        when(bookingRepository.findOverlappingStays(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
+                .thenReturn(Collections.nCopies(8, new StayDates(checkIn, checkOut)));
 
         AvailabilityResponse response = availabilityService.checkAvailability(1L, checkIn, checkOut);
 
@@ -139,13 +141,13 @@ class AvailabilityServiceTest {
     @DisplayName("4. CANCELLED bookings excluded: query explicitly queries CONFIRMED status only")
     void shouldQueryOnlyConfirmedBookingsExcludingCancelled() {
         when(hotelRepository.findById(1L)).thenReturn(Optional.of(testHotel));
-        when(bookingRepository.countOverlappingBookings(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
-                .thenReturn(2L);
+        when(bookingRepository.findOverlappingStays(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
+                .thenReturn(Collections.nCopies(2, new StayDates(checkIn, checkOut)));
 
         AvailabilityResponse response = availabilityService.checkAvailability(1L, checkIn, checkOut);
 
         // Verify that only BookingStatus.CONFIRMED was passed to the repository query
-        verify(bookingRepository, times(1)).countOverlappingBookings(
+        verify(bookingRepository, times(1)).findOverlappingStays(
                 eq(10L),
                 eq(BookingStatus.CONFIRMED),
                 eq(checkIn),
@@ -158,12 +160,12 @@ class AvailabilityServiceTest {
     @DisplayName("5. Non-overlapping bookings excluded: dates passed to repository match requested range")
     void shouldPassExactRequestedDatesForOverlapCalculation() {
         when(hotelRepository.findById(1L)).thenReturn(Optional.of(testHotel));
-        when(bookingRepository.countOverlappingBookings(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
-                .thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkIn), eq(checkOut)))
+                .thenReturn(List.of());
 
         availabilityService.checkAvailability(1L, checkIn, checkOut);
 
-        verify(bookingRepository).countOverlappingBookings(10L, BookingStatus.CONFIRMED, checkIn, checkOut);
+        verify(bookingRepository).findOverlappingStays(10L, BookingStatus.CONFIRMED, checkIn, checkOut);
     }
 
     @Test
@@ -173,8 +175,8 @@ class AvailabilityServiceTest {
         LocalDate checkOutDate = checkInDate.plusDays(1); // 1-night stay
 
         when(hotelRepository.findById(1L)).thenReturn(Optional.of(testHotel));
-        when(bookingRepository.countOverlappingBookings(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkInDate), eq(checkOutDate)))
-                .thenReturn(0L);
+        when(bookingRepository.findOverlappingStays(eq(10L), eq(BookingStatus.CONFIRMED), eq(checkInDate), eq(checkOutDate)))
+                .thenReturn(List.of());
 
         AvailabilityResponse response = availabilityService.checkAvailability(1L, checkInDate, checkOutDate);
 

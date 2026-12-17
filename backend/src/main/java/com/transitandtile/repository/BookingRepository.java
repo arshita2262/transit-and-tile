@@ -2,6 +2,7 @@ package com.transitandtile.repository;
 
 import com.transitandtile.entity.Booking;
 import com.transitandtile.entity.BookingStatus;
+import com.transitandtile.repository.projection.StayDates;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -30,14 +31,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByRoomTypeId(Long roomTypeId);
 
     /**
-     * Count overlapping confirmed bookings for a room category during the requested date window.
+     * Load just the date intervals of matching bookings for the requested room category.
      * Stays overlap when: existing.checkIn < requestedCheckOut AND existing.checkOut > requestedCheckIn.
      */
-    @Query("SELECT COUNT(b) FROM Booking b WHERE b.roomType.id = :roomTypeId " +
+    @Query("SELECT new com.transitandtile.repository.projection.StayDates(b.checkIn, b.checkOut) " +
+           "FROM Booking b WHERE b.roomType.id = :roomTypeId " +
            "AND b.status = :status " +
            "AND b.checkIn < :requestedCheckOut " +
            "AND b.checkOut > :requestedCheckIn")
-    long countOverlappingBookings(
+    List<StayDates> findOverlappingStays(
         @Param("roomTypeId") Long roomTypeId,
         @Param("status") BookingStatus status,
         @Param("requestedCheckIn") LocalDate requestedCheckIn,
