@@ -26,7 +26,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RoomNotAvailableException.class)
     public ResponseEntity<ErrorResponse> handleRoomNotAvailable(RoomNotAvailableException ex) {
-        log.warn("Room not available: {}", ex.getMessage());
+        log.warn("Room not available");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.CONFLICT.value(),
             "NO_ROOMS_AVAILABLE",
@@ -60,7 +60,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BookingConflictException.class)
     public ResponseEntity<ErrorResponse> handleBookingConflict(BookingConflictException ex) {
-        log.warn("Booking conflict: {}", ex.getMessage());
+        log.warn("Booking conflict");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.CONFLICT.value(),
             "BOOKING_STATE_CONFLICT",
@@ -81,7 +81,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
-        log.warn("No handler found: {}", ex.getMessage());
+        log.warn("No handler found");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.NOT_FOUND.value(),
             "RESOURCE_NOT_FOUND",
@@ -92,7 +92,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BookingNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleBookingNotFound(BookingNotFoundException ex) {
-        log.warn("Booking not found: {}", ex.getMessage());
+        log.warn("Booking not found");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.NOT_FOUND.value(),
             "BOOKING_NOT_FOUND",
@@ -103,7 +103,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException ex) {
-        log.warn("Resource not found: {}", ex.getMessage());
+        log.warn("Resource not found");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.NOT_FOUND.value(),
             "HOTEL_NOT_FOUND",
@@ -114,7 +114,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidDateRangeException.class)
     public ResponseEntity<ErrorResponse> handleInvalidDateRange(InvalidDateRangeException ex) {
-        log.warn("Invalid date range: {}", ex.getMessage());
+        log.warn("Invalid date range");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.BAD_REQUEST.value(),
             "INVALID_DATE_RANGE",
@@ -137,7 +137,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParam(org.springframework.web.bind.MissingServletRequestParameterException ex) {
-        log.warn("Missing request parameter: {}", ex.getParameterName());
+        log.warn("Missing request parameter");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.BAD_REQUEST.value(),
             "MISSING_PARAMETER",
@@ -163,7 +163,7 @@ public class GlobalExceptionHandler {
         for (FieldError fe : ex.getBindingResult().getFieldErrors()) {
             fieldErrors.add(fe.getField() + ": " + fe.getDefaultMessage());
         }
-        log.warn("Validation error: {}", fieldErrors);
+        log.warn("Validation error");
         ErrorResponse error = new ErrorResponse(
             HttpStatus.BAD_REQUEST.value(),
             "VALIDATION_ERROR",

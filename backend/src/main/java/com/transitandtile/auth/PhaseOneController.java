@@ -51,14 +51,14 @@ class PhaseOneController {
     @PostMapping("/auth/register")
     ResponseEntity<AccountService.Self> register(@Valid @RequestBody AccountService.Register data,
             HttpServletRequest request) {
-        throttle.use("register:network:" + request.getRemoteAddr(), 15, 3600);
+        throttle.use("register:network:" + com.transitandtile.ops.RatePeer.of(request), 15, 3600);
         return privateResponse(HttpStatus.CREATED, accounts.register(data));
     }
 
     @PostMapping("/auth/login")
     ResponseEntity<AccountService.Self> login(@Valid @RequestBody AccountService.Login data,
             HttpServletRequest request, HttpServletResponse response) {
-        throttle.use("login:network:" + request.getRemoteAddr(), 40, 60);
+        throttle.use("login:network:" + com.transitandtile.ops.RatePeer.of(request), 40, 60);
         throttle.use("login:subject:" + GuestCodeCrypto.hash(AccountService.normalize(data.email())), 8, 60);
         var account = accounts.login(data);
         session.signIn(account, request, response);
@@ -90,7 +90,7 @@ class PhaseOneController {
     @PostMapping("/bookings")
     ResponseEntity<BookingResponse> reserve(@Valid @RequestBody BookingRequest data,
             @RequestHeader(name="Idempotency-Key", required=false) String key, HttpServletRequest request) {
-        throttle.use("reserve:" + request.getRemoteAddr(), 60, 60);
+        throttle.use("reserve:" + com.transitandtile.ops.RatePeer.of(request), 60, 60);
         var actor = session.actor(request);
         if (actor != null) actor = customer(request);
         else if (org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()
@@ -108,7 +108,7 @@ class PhaseOneController {
 
     @GetMapping("/bookings/{reference}/confirmation-document")
     ResponseEntity<byte[]> confirmation(@PathVariable String reference,HttpServletRequest request){
-        throttle.use("document:network:"+request.getRemoteAddr(),18,60);
+        throttle.use("document:network:"+com.transitandtile.ops.RatePeer.of(request),18,60);
         var stay=bookings.read(reference(reference),authorizedActor(request),session.currentGuestReference(request));
         if(java.util.Set.of("PENDING","EXPIRED").contains(stay.getStatus()))throw new ResponseStatusException(
                 HttpStatus.CONFLICT,"A confirmation document is available only after the stay is confirmed.");
@@ -132,7 +132,7 @@ class PhaseOneController {
     @PostMapping("/guest/challenges")
     ResponseEntity<GuestChallengeService.Challenge> challenge(@Valid @RequestBody GuestChallengeService.Request input,
             HttpServletRequest request) {
-        throttle.use("proof:network:" + request.getRemoteAddr(), 20, 60);
+        throttle.use("proof:network:" + com.transitandtile.ops.RatePeer.of(request), 20, 60);
         throttle.use("proof:recipient:" + GuestCodeCrypto.hash(AccountService.normalize(input.email())), 8, 3600);
         // The response deliberately does not say whether the reservation exists.
         return privateResponse(HttpStatus.ACCEPTED, challenges.issue(input, session.nonce(request)));
@@ -140,7 +140,7 @@ class PhaseOneController {
 
     @PostMapping("/guest/verify")
     ResponseEntity<GuestAccess> verify(@Valid @RequestBody GuestChallengeService.Proof proof, HttpServletRequest request) {
-        throttle.use("verify:network:" + request.getRemoteAddr(), 30, 60);
+        throttle.use("verify:network:" + com.transitandtile.ops.RatePeer.of(request), 30, 60);
         var verified = challenges.verify(proof, session.nonce(request));
         if (verified == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired code.");
         request.changeSessionId();

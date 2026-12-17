@@ -23,17 +23,20 @@ class WebSession {
     private static final String GUEST = "TRANSIT_GUEST_GRANT";
     private static final String NONCE = "TRANSIT_SESSION_NONCE";
 
+    private final StaffSecondFactor staffFactor;
     private final Clock clock;
     private final HttpSessionSecurityContextRepository contexts;
     private final HttpSessionCsrfTokenRepository csrf;
 
-    WebSession(Clock clock, HttpSessionSecurityContextRepository contexts, HttpSessionCsrfTokenRepository csrf) {
+    WebSession(Clock clock, HttpSessionSecurityContextRepository contexts, HttpSessionCsrfTokenRepository csrf, StaffSecondFactor staffFactor) {
+        this.staffFactor=staffFactor;
         this.clock = clock;
         this.contexts = contexts;
         this.csrf = csrf;
     }
 
     void signIn(AccountService.Self self, HttpServletRequest request, HttpServletResponse response) {
+        if (self.role().equals("PLATFORM_ADMIN")) staffFactor.require(self.id(),request);
         clear(request, response);
         HttpSession session = request.getSession(true);
         session.setAttribute(START, clock.instant());
@@ -71,6 +74,7 @@ class WebSession {
         if (authentication == null || !(authentication.getPrincipal() instanceof AccountService.Actor actor)) return null;
         var session = request.getSession(false);
         if (session == null || !(session.getAttribute(START) instanceof Instant start)) return null;
+        if (actor.role().equals("PLATFORM_ADMIN") && !staffFactor.accepts(actor.id(),request)) return null;
         long seconds = actor.role().equals("PLATFORM_ADMIN") ? 8 * 3600 : 12 * 3600;
         return clock.instant().isBefore(start.plusSeconds(seconds)) ? actor : null;
     }

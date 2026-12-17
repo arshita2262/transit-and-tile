@@ -19,7 +19,7 @@ class PricingController {
 
     @PostMapping("/quotes")
     ResponseEntity<QuoteService.Quote> quote(@Valid @RequestBody QuoteService.Cart cart,HttpServletRequest req) {
-        throttles.use("quote:network:"+req.getRemoteAddr(),60,60);
+        throttles.use("quote:network:"+com.transitandtile.ops.RatePeer.of(req),60,60);
         return response(HttpStatus.OK,quotes.issue(cart));
     }
 

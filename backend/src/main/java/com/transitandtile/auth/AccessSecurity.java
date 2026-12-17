@@ -46,6 +46,7 @@ class AccessSecurity {
                 .headers(headers -> headers.contentSecurityPolicy(csp ->
                         csp.policyDirectives("frame-ancestors 'none'; object-src 'none'; base-uri 'self'")))
                 .authorizeHttpRequests(routes -> routes
+                        .requestMatchers(HttpMethod.GET,"/internal/live","/internal/ready","/internal/metrics","/internal/api-reference").permitAll()
                         .requestMatchers("/api/bookings", "/api/bookings/**").denyAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/hotels", "/api/hotels/**", "/api/v1/hotels/**", "/api/v1/hotel-search", "/api/v1/rooms/**", "/api/v1/catalog-media/**", "/api/v1/session", "/api/v1/sandbox-payments/mode").permitAll()

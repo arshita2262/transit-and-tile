@@ -84,7 +84,7 @@ class SandboxCheckoutController {
     }
     private void action(HttpServletRequest req){
         mode.require();
-        throttles.use("sandbox-checkout:network:"+req.getRemoteAddr(),45,60);
+        throttles.use("sandbox-checkout:network:"+com.transitandtile.ops.RatePeer.of(req),45,60);
     }
     private static <T> ResponseEntity<T> privateResult(T result){
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(result);

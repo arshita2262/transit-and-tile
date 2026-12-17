@@ -264,8 +264,7 @@ public class BookingService {
                 return bookingRepository.saveAndFlush(booking);
             } catch (DataIntegrityViolationException e) {
                 if (attempt == MAX_REFERENCE_RETRIES) {
-                    log.error("Booking reference collision exhausted {} retries for location '{}'",
-                            MAX_REFERENCE_RETRIES, hotelLocation);
+                    log.error("Booking reference collision exhausted {} retries", MAX_REFERENCE_RETRIES);
                     throw new RoomNotAvailableException(
                             "Could not generate a unique booking reference. Please try again.");
                 }

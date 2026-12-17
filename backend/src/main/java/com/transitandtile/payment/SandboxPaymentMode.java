@@ -25,6 +25,14 @@ public class SandboxPaymentMode {
     }
 
     private static boolean safeRuntime(Environment environment,javax.sql.DataSource source){
+        // Phase 9 staging accepts only a separately named disposable database, never a live provider.
+        if(java.util.Arrays.equals(environment.getActiveProfiles(),new String[]{"rehearsal"})
+                && "127.0.0.1".equals(environment.getProperty("server.address"))
+                && source instanceof com.zaxxer.hikari.HikariDataSource fixture){
+            var url=fixture.getJdbcUrl();
+            return "jdbc:h2:mem:phase9_rehearsal;MODE=MySQL;DB_CLOSE_DELAY=-1".equals(url)
+                || "jdbc:mysql://db:3306/transit_rehearsal?sslMode=REQUIRED&connectTimeout=2500&socketTimeout=10000&serverTimezone=UTC".equals(url);
+        }
         if(!environment.acceptsProfiles(Profiles.of("local"))
                 ||java.util.Arrays.stream(environment.getActiveProfiles()).anyMatch(p->!p.equals("local")&&!p.equals("ci"))
                 ||!"127.0.0.1".equals(environment.getProperty("server.address")))return false;
