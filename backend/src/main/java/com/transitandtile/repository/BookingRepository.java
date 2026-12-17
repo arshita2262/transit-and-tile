@@ -16,6 +16,9 @@ import java.util.Optional;
 
 @Repository
 public interface BookingRepository extends JpaRepository<Booking, Long> {
+    @Query("SELECT MAX(b.checkOut) FROM Booking b WHERE b.roomType.id = :roomId AND b.status = :status")
+    LocalDate latestStayEnd(@Param("roomId") Long roomId, @Param("status") BookingStatus status);
+
 
     /**
      * Find booking by unique reference code.

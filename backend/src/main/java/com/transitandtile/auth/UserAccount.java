@@ -25,6 +25,9 @@ public class UserAccount {
     @Enumerated(EnumType.STRING)
     @Column(length = 16, nullable = false)
     State state = State.ACTIVE;
+    @Column(name = "session_epoch", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    long sessionEpoch;
     @Version
     long version;
 }

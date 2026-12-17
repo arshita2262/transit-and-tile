@@ -1,45 +1,94 @@
 package com.transitandtile.service;
 
 import com.transitandtile.entity.BookingStatus;
+import com.transitandtile.entity.RoomType;
+import com.transitandtile.inventory.InventoryStore;
 import com.transitandtile.repository.BookingRepository;
-import com.transitandtile.repository.projection.StayDates;
+import java.time.LocalDate;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDate;
-import java.util.NavigableMap;
-import java.util.TreeMap;
-
+/** One inventory calculation for checkout, public reads, and the staff calendar. */
 @Component
 public class RoomInventory {
+    public record Night(LocalDate date,int capacity,int reserved,int blocked,int free,boolean capacityRecorded) {}
+    private record Delta(int reserved,int blocked,Integer capacity) {
+        Delta merge(Delta other) {
+            return new Delta(reserved+other.reserved,blocked+other.blocked,other.capacity!=null?other.capacity:capacity);
+        }
+    }
+    private static final Delta EMPTY = new Delta(0,0,null);
+    private final BookingRepository bookings;
+    private final InventoryStore store;
 
-    private final BookingRepository bookingRepository;
+    @Autowired
+    public RoomInventory(BookingRepository bookings,InventoryStore store) { this.bookings=bookings;this.store=store; }
+    // Existing domain unit tests exercise the unchanged no-period/no-block case.
+    RoomInventory(BookingRepository bookings) { this(bookings,null); }
 
-    public RoomInventory(BookingRepository bookingRepository) {
-        this.bookingRepository = bookingRepository;
+    public int peakBookedRooms(Long roomTypeId,LocalDate start,LocalDate end) {
+        return reservations(roomTypeId,start,end,0).stream().mapToInt(Night::reserved).max().orElse(0);
     }
 
-    /**
-     * Find the greatest number of occupied rooms on any night in the requested stay.
-     * Check-in is included and check-out is excluded. Only confirmed bookings use inventory.
-     */
-    public int peakBookedRooms(Long roomTypeId, LocalDate checkIn, LocalDate checkOut) {
-        NavigableMap<LocalDate, Integer> occupancyChanges = new TreeMap<>();
-        for (StayDates stay : bookingRepository.findOverlappingStays(
-                roomTypeId, BookingStatus.CONFIRMED, checkIn, checkOut)) {
-            LocalDate start = stay.checkIn().isBefore(checkIn) ? checkIn : stay.checkIn();
-            LocalDate end = stay.checkOut().isAfter(checkOut) ? checkOut : stay.checkOut();
-            occupancyChanges.merge(start, 1, Integer::sum);
-            occupancyChanges.merge(end, -1, Integer::sum);
-        }
+    public Night tightest(RoomType room, LocalDate start, LocalDate end) {
+        return reservations(room.getId(),start,end,room.getTotalRooms()).stream()
+                .min(Comparator.comparingInt(Night::free)).orElseThrow();
+    }
 
-        int occupied = 0;
-        int peak = 0;
-        // Combine arrivals and departures on the same date before measuring that night's occupancy.
-        // This also skips dates where occupancy did not change.
-        for (int change : occupancyChanges.values()) {
-            occupied += change;
-            peak = Math.max(peak, occupied);
+    public LocalDate latestCommittedEnd(long room,LocalDate minimum) {
+        LocalDate found=bookings.latestStayEnd(room,BookingStatus.CONFIRMED);
+        LocalDate block=store.latestBlockEnd(room);
+        LocalDate until=found!=null&&found.isAfter(minimum)?found:minimum;
+        return block!=null&&block.isAfter(until)?block:until;
+    }
+
+    public List<Night> calendar(RoomType room,LocalDate from,LocalDate to) {
+        var window=reservations(room.getId(),from,to,room.getTotalRooms());
+        var nights=new ArrayList<Night>();
+        int next=0;
+        for(LocalDate date=from;date.isBefore(to);date=date.plusDays(1)) {
+            while(next+1<window.size()&&!window.get(next+1).date().isAfter(date)) next++;
+            Night n=window.get(next);
+            nights.add(new Night(date,n.capacity,n.reserved,n.blocked,n.free,n.capacityRecorded));
         }
-        return peak;
+        return nights;
+    }
+
+    private List<Night> reservations(long room, LocalDate from, LocalDate to,int original) {
+        TreeMap<LocalDate,Delta> events=new TreeMap<>();
+        events.put(from,EMPTY);
+        for(var stay:bookings.findOverlappingStays(room,BookingStatus.CONFIRMED,from,to))
+            add(events,from,to,stay.checkIn(),stay.checkOut(),1,0);
+        int capacity=original;
+        boolean recorded=false;
+        if(store!=null) {
+            for(var period:store.periods(room)) {
+                if(!period.effectiveFrom().isAfter(from)) {capacity=period.units();recorded=true;}
+                else if(period.effectiveFrom().isBefore(to))
+                    events.merge(period.effectiveFrom(),new Delta(0,0,period.units()),Delta::merge);
+            }
+            for(var block:store.blocks(room,from,to))
+                add(events,from,to,block.start(),block.effectiveEnd(),0,block.units());
+        }
+        var output=new ArrayList<Night>();
+        int reserved=0,blocked=0;
+        for(var entry:events.entrySet()) {
+            if(!entry.getKey().isBefore(to)) break;
+            Delta change=entry.getValue();
+            if(change.capacity!=null){capacity=change.capacity;recorded=true;}
+            reserved+=change.reserved;
+            blocked+=change.blocked;
+            output.add(new Night(entry.getKey(),capacity,reserved,blocked,capacity-reserved-blocked,recorded));
+        }
+        return output;
+    }
+
+    private static void add(TreeMap<LocalDate,Delta> events,LocalDate from,LocalDate to,LocalDate a,LocalDate b,int booked,int blocked) {
+        LocalDate lo=a.isBefore(from)?from:a;
+        LocalDate hi=b.isAfter(to)?to:b;
+        if(!hi.isAfter(lo)) return;
+        events.merge(lo,new Delta(booked,blocked,null),Delta::merge);
+        events.merge(hi,new Delta(-booked,-blocked,null),Delta::merge);
     }
 }

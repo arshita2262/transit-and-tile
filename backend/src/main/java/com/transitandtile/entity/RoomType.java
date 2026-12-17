@@ -56,6 +56,7 @@ public class RoomType {
     public String getBedConfiguration() { return bedConfiguration; }
     public BigDecimal getAreaM2() { return areaM2; }
     public boolean isActive() { return active; }
+    public long getVersion() { return version; }
 
     public RoomType() {
     }

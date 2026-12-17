@@ -19,8 +19,9 @@ class AccountService {
     record Login(@NotBlank @Email @Size(max=254) String email, @NotBlank @Size(max=72) String password) {}
     record Edit(@NotBlank @Size(max=120) String name,
                 @Size(max=25) @Pattern(regexp="^[+0-9(). -]*$") String phone, long version) {}
-    record Self(Long id, String name, String email, String phone, String role, long version) {}
-    record Actor(Long id, String role) implements java.io.Serializable {}
+    record Self(Long id, String name, String email, String phone, String role, long version,
+                @com.fasterxml.jackson.annotation.JsonIgnore long sessionEpoch) {}
+    record Actor(Long id, String role, long sessionEpoch) implements java.io.Serializable {}
     private static final Set<String> BLOCKED_PASSWORDS = Set.of(
         "passwordpassword", "password12345678", "123456789012345", "1234567890123456",
         "qwertyuiopasdfgh", "letmeinletmeinletmein", "adminadminadmin", "transitandtile123");
@@ -84,7 +85,8 @@ class AccountService {
 
     private UserAccount active(Actor actor) {
         var account = accounts.findById(actor.id()).orElseThrow(AccountService::signIn);
-        if (account.state != UserAccount.State.ACTIVE || !account.role.name().equals(actor.role())) throw signIn();
+        if (account.state != UserAccount.State.ACTIVE || !account.role.name().equals(actor.role())
+                || account.sessionEpoch != actor.sessionEpoch()) throw signIn();
         return account;
     }
 
@@ -111,6 +113,6 @@ class AccountService {
     }
 
     private static Self map(UserAccount account) {
-        return new Self(account.id, account.name, account.email, account.phone, account.role.name(), account.version);
+        return new Self(account.id, account.name, account.email, account.phone, account.role.name(), account.version, account.sessionEpoch);
     }
 }

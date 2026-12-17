@@ -39,18 +39,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Concurrency is validated separately in BookingConcurrencyTest against real MySQL.
  */
 @SpringBootTest
+@org.springframework.test.context.jdbc.Sql(scripts="classpath:data.sql", executionPhase=org.springframework.test.context.jdbc.Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @AutoConfigureMockMvc(addFilters = false)
 @TestPropertySource(properties = {
-    "spring.flyway.enabled=false",
+    "spring.flyway.user=sa",
+    "spring.flyway.password=",
     "spring.profiles.active=ci",
     "spring.datasource.url=jdbc:h2:mem:booking_integration_db;DB_CLOSE_DELAY=-1;MODE=MySQL",
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.datasource.username=sa",
     "spring.datasource.password=",
-    "spring.jpa.hibernate.ddl-auto=create-drop",
-    "spring.jpa.defer-datasource-initialization=true",
+    "spring.jpa.hibernate.ddl-auto=none",
+    "spring.jpa.defer-datasource-initialization=false",
     "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
-    "spring.sql.init.mode=always",
+    "spring.sql.init.mode=never",
     "spring.sql.init.schema-locations=classpath:schema.sql",
     "spring.sql.init.data-locations=classpath:data.sql",
     "DB_USERNAME=sa",

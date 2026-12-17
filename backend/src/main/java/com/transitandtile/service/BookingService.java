@@ -112,14 +112,9 @@ public class BookingService {
         }
 
         // Recheck availability while holding the lock.
-        int peakBookedRooms = roomInventory.peakBookedRooms(
-                roomType.getId(), request.getCheckIn(), request.getCheckOut());
-
-        if (peakBookedRooms >= roomType.getTotalRooms()) {
-            throw new RoomNotAvailableException(
-                    "No rooms are available for the selected dates. All " +
-                    roomType.getTotalRooms() + " room(s) are booked."
-            );
+        var tightest = roomInventory.tightest(roomType, request.getCheckIn(), request.getCheckOut());
+        if (tightest.free() < 1) {
+            throw new RoomNotAvailableException("No rooms are available for every night in the selected stay.");
         }
 
         long nights = ChronoUnit.DAYS.between(request.getCheckIn(), request.getCheckOut());

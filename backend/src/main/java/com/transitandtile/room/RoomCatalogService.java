@@ -73,7 +73,7 @@ public class RoomCatalogService {
         RoomOffer.DatedAvailability dated = null;
         if (arrival != null) {
             long nights = ChronoUnit.DAYS.between(arrival, departure);
-            int free = Math.max(0, room.getTotalRooms() - inventory.peakBookedRooms(room.getId(), arrival, departure));
+            int free = Math.max(0, inventory.tightest(room, arrival, departure).free());
             BigDecimal amount = room.getPricePerNight().multiply(BigDecimal.valueOf(nights)).setScale(2, RoundingMode.HALF_UP);
             var deadline = cancellation.deadline(arrival, hotel.getCheckInTime(), ZoneId.of(hotel.getHotelZone()));
             dated = new RoomOffer.DatedAvailability(arrival, departure, nights, free, fits && free > 0,
@@ -92,6 +92,7 @@ public class RoomCatalogService {
 
     private static boolean isPublicHttps(String url) {
         try {
+            if (url.matches("^/api/v1/catalog-media/[a-f0-9]{32}$")) return true;
             URI uri = URI.create(url);
             return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost()!=null && uri.getUserInfo()==null;
         } catch (IllegalArgumentException invalid) { return false; }

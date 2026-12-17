@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 class WebSession {
     private record Grant(String reference, Instant accessUntil, Instant cancelUntil) implements Serializable {}
     private static final String START = "TRANSIT_AUTH_STARTED";
+    private static final String PROOF = "TRANSIT_AUTH_RECENT";
     private static final String GUEST = "TRANSIT_GUEST_GRANT";
     private static final String NONCE = "TRANSIT_SESSION_NONCE";
 
@@ -36,14 +37,26 @@ class WebSession {
         clear(request, response);
         HttpSession session = request.getSession(true);
         session.setAttribute(START, clock.instant());
+        session.setAttribute(PROOF, clock.instant());
         session.setMaxInactiveInterval(self.role().equals("PLATFORM_ADMIN") ? 900 : 1800);
-        var actor = new AccountService.Actor(self.id(), self.role());
+        var actor = new AccountService.Actor(self.id(), self.role(), self.sessionEpoch());
         var authentication = UsernamePasswordAuthenticationToken.authenticated(actor, null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + actor.role())));
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         contexts.saveContext(context, request, response);
+    }
+
+    boolean hasRecentProof(HttpServletRequest request) {
+        var session=request.getSession(false);
+        return session!=null && session.getAttribute(PROOF) instanceof Instant proof
+                && clock.instant().isBefore(proof.plusSeconds(300));
+    }
+
+    void recordProof(HttpServletRequest request) {
+        request.changeSessionId();
+        request.getSession(false).setAttribute(PROOF,clock.instant());
     }
 
     void clear(HttpServletRequest request, HttpServletResponse response) {

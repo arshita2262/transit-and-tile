@@ -4,6 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class AvailabilityResponse {
+    private int blockedRooms;
+    public int getBlockedRooms() { return blockedRooms; }
+    public void setBlockedRooms(int count) { blockedRooms=count; }
+
 
     private Long hotelId;
     private String hotelName;

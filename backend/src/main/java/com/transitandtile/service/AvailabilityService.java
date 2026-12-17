@@ -63,10 +63,10 @@ public class AvailabilityService {
         }
 
         long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
-        int totalRooms = roomType.getTotalRooms();
-
-        int bookedRooms = roomInventory.peakBookedRooms(roomType.getId(), checkIn, checkOut);
-        int availableRooms = Math.max(0, totalRooms - bookedRooms);
+        var tightest = roomInventory.tightest(roomType, checkIn, checkOut);
+        int totalRooms = tightest.capacity();
+        int bookedRooms = tightest.reserved();
+        int availableRooms = Math.max(0, tightest.free());
         boolean isAvailable = availableRooms >= 1;
         String status = isAvailable ? "Available" : "Sold Out";
 
@@ -75,7 +75,7 @@ public class AvailabilityService {
                 .multiply(BigDecimal.valueOf(nights))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        return new AvailabilityResponse(
+        var response = new AvailabilityResponse(
                 hotel.getId(),
                 hotel.getName(),
                 roomType.getId(),
@@ -92,6 +92,8 @@ public class AvailabilityService {
                 pricePerNight,
                 estimatedTotalPrice
         );
+        response.setBlockedRooms(tightest.blocked());
+        return response;
     }
 
     /**
