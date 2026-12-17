@@ -58,3 +58,6 @@ target/
 # Local database dumps
 *.sql.bak
 *.dump
+
+# Isolated rehearsal data and disposable certificates
+.phase9/

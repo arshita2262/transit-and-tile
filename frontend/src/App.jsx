@@ -3,6 +3,7 @@ import PendingPayment from './features/checkout/PendingPayment';
 import PostcardHistory from './features/postcard/PostcardHistory';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import SessionRecovery from './components/SessionRecovery';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -72,6 +73,7 @@ function AppRoutes() {
   return (
       <div className="d-flex flex-column min-vh-100">
         <Navbar />
+        <SessionRecovery />
         <main className="flex-grow-1">
           <Routes>
             <Route path="/" element={<Home />} />

@@ -1,0 +1,67 @@
+# Private rehearsal; no image publishing, cloud account or external service.
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: transit_rehearsal
+      MYSQL_USER: rehearsal_app
+      MYSQL_PASSWORD_FILE: /run/secrets/db_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets: [db_password, db_root_password]
+    volumes: [fixture_db:/var/lib/mysql]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /run/secrets/db_password) mysql --protocol=TCP -h 127.0.0.1 -u rehearsal_app transit_rehearsal -Nse 'SELECT 1'"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+  api:
+    build: ./backend
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    networks: [private]
+    ports: ["127.0.0.1:8443:8443"]
+    depends_on: {db: {condition: service_healthy}}
+    secrets:
+      - source: db_password
+        target: DB_PASSWORD
+      - source: guest_key
+        target: GUEST_VERIFICATION_KEY
+      - source: quote_key
+        target: QUOTE_SIGNING_KEY
+      - source: ops_token
+        target: OPS_TOKEN
+      - source: staff_pins
+        target: staff_pins
+    environment:
+      SPRING_PROFILES_ACTIVE: rehearsal
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      DB_HOST: db
+      DB_NAME: transit_rehearsal
+      DB_USERNAME: rehearsal_app
+      DB_JDBC_OPTIONS: "?sslMode=REQUIRED&connectTimeout=2500&socketTimeout=10000&serverTimezone=UTC"
+      STAFF_CERT_PINS_FILE: /run/secrets/staff_pins
+    restart: "no"
+  edge:
+    build: ./frontend
+    depends_on: [api]
+    network_mode: "service:api"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    volumes: ["./.phase9/tls:/run/transit-tls:ro"]
+    restart: "no"
+networks:
+  private: {internal: true}
+volumes:
+  fixture_db: {}
+secrets:
+  db_password: {file: ./.phase9/secrets/db_password}
+  db_root_password: {file: ./.phase9/secrets/db_root_password}
+  guest_key: {file: ./.phase9/secrets/guest_key}
+  quote_key: {file: ./.phase9/secrets/quote_key}
+  ops_token: {file: ./.phase9/secrets/ops_token}
+  staff_pins: {file: ./.phase9/secrets/staff_pins}
