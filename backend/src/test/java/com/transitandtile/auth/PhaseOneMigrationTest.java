@@ -37,7 +37,7 @@ class PhaseOneMigrationTest {
         assertThat(flyway.migrate().migrationsExecuted).isZero();
 
         // Exercise Phase 2 against the already-populated V2 fixture, not against a fresh substitute.
-        var newer = Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        var newer = Flyway.configure().dataSource(ds).target("3.1").baselineOnMigrate(false).load();
         assertThat(newer.migrate().migrationsExecuted).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT guest_count FROM booking WHERE booking_reference='TT-JAI-6555'", Integer.class)).isNull();
         String json = jdbc.queryForObject("SELECT booked_terms FROM booking WHERE booking_reference='TT-JAI-6555'", String.class);
@@ -62,5 +62,15 @@ class PhaseOneMigrationTest {
             VALUES (999999,'Orphan room','Rejected fixture',7500,4,2)
             """)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         assertThat(newer.migrate().migrationsExecuted).isZero();
+
+        // V4 must backfill current capacity on a populated schema without changing signed terms or stock.
+        var latest = Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM capacity_period", Integer.class)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT units FROM capacity_period WHERE room_type_id=1", Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT booked_terms FROM booking WHERE booking_reference='TT-JAI-6555'", String.class))
+                .isEqualTo(json);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_block", Integer.class)).isZero();
+        assertThat(latest.migrate().migrationsExecuted).isZero();
     }
 }

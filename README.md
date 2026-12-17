@@ -28,6 +28,7 @@ A full-stack hotel booking application built with Java, Spring Boot, MySQL, Reac
 - View booking confirmation as a travel-themed postcard.
 - Download the booking confirmation postcard as a PNG image.
 - Filter account bookings by upcoming/current, past, and cancelled. A past stay is not proof of check-out.
+- In a separate staff workspace, manage properties and room categories, upload approved images, and check dated capacity and maintenance blocks. Existing bookings keep their original terms.
 
 ## Application Screens
 
@@ -86,7 +87,7 @@ CREATE DATABASE transit_and_tile_phase1_preview
 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-2. On startup Flyway applies the original schema (V1), accounts and guest access (V2), and the catalogue and booking-agreement migrations (V3 and V3.1). Only the opt-in loopback `local` profile loads the five demo hotels. Jaipur and Goa include a second room category. See [Phase 2 room categories](docs/phase-2-room-categories.md) for the V3 catalogue migration and comparison workflow.
+2. On startup Flyway applies the original schema (V1), accounts and guest access (V2), the catalogue and booking-agreement migrations (V3 and V3.1), and additive staff/audit/dated-inventory migrations (V4 and V4.1). Only the opt-in loopback `local` profile loads the five demo hotels. Jaipur and Goa include a second room category. See [Phase 2 room categories](docs/phase-2-room-categories.md) for the V3 catalogue migration and comparison workflow.
 3. **Do not point the new app at your existing booking schema before making and verifying a backup.** Automatic baselining is disabled. For a populated database, follow [the Phase 1 migration procedure](docs/phase-1-accounts.md), first on a copy.
 
 ## Environment Variables
@@ -196,13 +197,13 @@ For a browser smoke check, use fictional guest details: search with future dates
 - The frontend communicates with the backend through HTTP requests.
 - The booking confirmation postcard provides a downloadable visual summary of the reservation.
 
-For the original design and constraints, see `DESIGN.md`. For the current Phase 1 identity, API, config and rollout contract, see [Phase 1 accounts and guest access](docs/phase-1-accounts.md).
+For the original design and constraints, see `DESIGN.md`. For identity and guest access, see [Phase 1](docs/phase-1-accounts.md). See [Phase 3](docs/phase-3-admin-inventory.md) for the local staff setup, inventory rules and rollout checks.
 
 ## Assumptions and Limitations
 
 - The application uses fictional sample hotel data for demonstration.
 - One room from one category is booked at a time. Physical room assignment and multi-room checkout are not implemented.
-- Local customer authentication is available. Payments, public deployment, and administrative operations are not part of Phase 1.
+- Local customer authentication is available. No payments or public deployment. This application uses fictional demonstration data.
 - Historical guest stays remain guests; an account cannot claim them by contact match. Mailbox verification applies to guest stay recovery, not account registration.
 - The application is a demonstration project and is not configured as a production hotel reservation platform.
 - The postcard's weather information is illustrative and should not be treated as a live weather forecast.
@@ -211,7 +212,7 @@ For the original design and constraints, see `DESIGN.md`. For the current Phase 
 
 - Rehearse migration, recoverability and stronger authentication before a public release.
 - Integrate a secure payment gateway.
-- Add administrative inventory and maintenance management. Consider physical room assignment separately.
+- Extend staff operations to handle the reservation lifecycle. Consider physical room assignment separately.
 - Add hotel and booking administration features.
 - Integrate a live weather API.
 - Add email notifications for booking confirmation and cancellation.
