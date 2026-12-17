@@ -72,7 +72,7 @@ class PhaseOneMigrationTest {
                 .isEqualTo(json);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_block", Integer.class)).isZero();
         assertThat(latest.migrate().migrationsExecuted).isZero();
-        var stay = Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        var stay = Flyway.configure().dataSource(ds).target("5").baselineOnMigrate(false).load();
         assertThat(stay.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT to_status FROM booking_status_history WHERE event_key='baseline'", String.class))
                 .isEqualTo("CONFIRMED");
@@ -82,5 +82,13 @@ class PhaseOneMigrationTest {
         assertThat(jdbc.queryForObject("SELECT booked_terms FROM booking WHERE booking_reference='TT-JAI-6555'", String.class)).isEqualTo(json);
         assertThat(jdbc.queryForObject("SELECT cancellation_policy_id FROM booking WHERE booking_reference='TT-JAI-6555'", Long.class)).isEqualTo(1L);
         assertThat(stay.migrate().migrationsExecuted).isZero();
+        var prices = Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        assertThat(prices.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT line_kind FROM booking_price_line", String.class)).isEqualTo("LEGACY_TOTAL");
+        assertThat(jdbc.queryForObject("SELECT amount FROM booking_price_line", BigDecimal.class)).isEqualByComparingTo("13000.00");
+        assertThat(jdbc.queryForObject("SELECT total_amount FROM booking WHERE booking_reference='TT-JAI-6555'", BigDecimal.class))
+                .isEqualByComparingTo("13000.00");
+        assertThat(jdbc.queryForObject("SELECT stay_night FROM booking_price_line", LocalDate.class)).isNull();
+        assertThat(prices.migrate().migrationsExecuted).isZero();
     }
 }

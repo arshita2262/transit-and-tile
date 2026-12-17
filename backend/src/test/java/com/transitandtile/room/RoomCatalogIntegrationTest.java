@@ -197,6 +197,7 @@ class RoomCatalogIntegrationTest {
                 "roomTypeId", room, "checkIn", first, "checkOut", last,
                 "customerName", "Fixture guest", "email", "room-phase2@example.test", "phone", "9876500099"));
         if (guests != null) data.put("partySize", guests);
+        data = com.transitandtile.pricing.QuoteTestSupport.reviewed(http,json,browser.session(),browser.csrf(),data);
         return http.perform(post("/api/v1/bookings").session(browser.session())
                 .header("X-CSRF-TOKEN", browser.csrf()).header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(data))).andReturn();

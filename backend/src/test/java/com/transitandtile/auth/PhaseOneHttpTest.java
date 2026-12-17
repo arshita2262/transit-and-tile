@@ -97,10 +97,10 @@ class PhaseOneHttpTest {
         Browser guest = open(null);
         var first = reserve(guest, "matching@example.test", "repeat-booking-intent", 30);
         String reference = value(first, "bookingReference");
-        var same = http.perform(write(post("/api/v1/bookings"), guest, payload("matching@example.test", 30))
+        var same = http.perform(write(post("/api/v1/bookings"), guest, withQuote(guest, payload("matching@example.test", 30)))
                 .header("Idempotency-Key", "repeat-booking-intent")).andExpect(status().isOk()).andReturn();
         assertThat(value(same, "bookingReference")).isEqualTo(reference);
-        http.perform(write(post("/api/v1/bookings"), guest, payload("matching@example.test", 31))
+        http.perform(write(post("/api/v1/bookings"), guest, withQuote(guest, payload("matching@example.test", 31)))
                 .header("Idempotency-Key", "repeat-booking-intent")).andExpect(status().isConflict());
         http.perform(get("/api/v1/bookings/" + reference).session(guest.session())).andExpect(status().isOk());
         http.perform(get("/api/v1/bookings/" + reference)).andExpect(status().isNotFound());
@@ -186,7 +186,7 @@ class PhaseOneHttpTest {
         String reference = value(reserve(anonymous, email, key, 60), "bookingReference");
         jdbc.update("UPDATE booking SET created_at=? WHERE booking_reference=?",
                 java.time.LocalDateTime.now(ZoneId.of("Asia/Kolkata")).minusHours(2), reference);
-        var response = http.perform(write(post("/api/v1/bookings"), anonymous, payload(email, 60))
+        var response = http.perform(write(post("/api/v1/bookings"), anonymous, withQuote(anonymous, payload(email, 60)))
                 .header("Idempotency-Key", key)).andExpect(status().isConflict()).andReturn();
         assertThat(response.getResponse().getContentAsString()).doesNotContain(reference, email);
     }
@@ -284,8 +284,12 @@ class PhaseOneHttpTest {
     }
 
     private MvcResult reserve(Browser browser, String email, String key, int offset) throws Exception {
-        return http.perform(write(post("/api/v1/bookings"), browser, payload(email, offset))
+        return http.perform(write(post("/api/v1/bookings"), browser, withQuote(browser, payload(email, offset)))
                 .header("Idempotency-Key", key)).andExpect(status().isCreated()).andReturn();
+    }
+
+    private Map<String,Object> withQuote(Browser browser,Map<String,Object> values) throws Exception {
+        return com.transitandtile.pricing.QuoteTestSupport.reviewed(http,json,browser.session(),browser.csrf(),values);
     }
 
     private Map<String,Object> payload(String email, int offset) {

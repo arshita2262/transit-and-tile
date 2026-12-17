@@ -270,7 +270,8 @@ class StayWorkflowIntegrationTest {
         Map<String,Object> body=new HashMap<>(Map.of("roomTypeId",room,"customerName","Fixture guest",
                 "email","p4-booking@example.test","phone","9876500234","checkIn",from,"checkOut",to,"partySize",2));
         if(policy!=null) body.put("cancellationPolicyVersion",policy);
-        return send(post("/api/v1/bookings").header("Idempotency-Key",key()),owner,body,status);
+        var reviewed=com.transitandtile.pricing.QuoteTestSupport.reviewed(http,json,owner.session,owner.csrf,body);
+        return send(post("/api/v1/bookings").header("Idempotency-Key",key()),owner,reviewed,status);
     }
 
     private JsonNode calendar(Browser staff,long room,LocalDate start,LocalDate end) throws Exception {

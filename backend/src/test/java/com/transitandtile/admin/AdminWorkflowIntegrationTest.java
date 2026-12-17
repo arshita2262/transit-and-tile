@@ -256,9 +256,10 @@ class AdminWorkflowIntegrationTest {
         return read(http.perform(bookingRequest(browser,room,from,to)).andExpect(status().is(status)).andReturn());
     }
     private MockHttpServletRequestBuilder bookingRequest(Browser session,long room,LocalDate from,LocalDate to)throws Exception{
-        return write(post("/api/v1/bookings"),session,Map.of("roomTypeId",room,"checkIn",from,"checkOut",to,
-            "customerName","Synthetic traveller","email","stock-test@example.test","phone","9876500033","partySize",1))
-                .header("Idempotency-Key",UUID.randomUUID().toString());
+        var data=Map.<String,Object>of("roomTypeId",room,"checkIn",from,"checkOut",to,
+                "customerName","Synthetic traveller","email","stock-test@example.test","phone","9876500033","partySize",1);
+        var reviewed=com.transitandtile.pricing.QuoteTestSupport.reviewed(http,json,session.session,session.csrf,data);
+        return write(post("/api/v1/bookings"),session,reviewed).header("Idempotency-Key",UUID.randomUUID().toString());
     }
     private ResultActions upload(Browser staff,long hotel,long version,MockMultipartFile file)throws Exception{
         return http.perform(multipart("/api/v1/admin/assets").file(file).session(staff.session).header("X-CSRF-TOKEN",staff.csrf)

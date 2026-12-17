@@ -46,6 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Run conditions: DB_USERNAME=root, DB_PASSWORD=password must be set in environment.
  */
 @SpringBootTest
+@org.springframework.test.context.ActiveProfiles("ci")
 @Tag("concurrency")
 @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "TT_CI_MYSQL_FRESH_URL",
         matches = "jdbc:mysql://127\\.0\\.0\\.1:[0-9]+/transit_and_tile_test_db\\?.+")
@@ -113,6 +114,7 @@ class BookingConcurrencyTest {
         // Delete all bookings for the test room type first (FK constraint)
         List<Booking> testBookings = bookingRepository.findByRoomTypeId(testRoomType.getId());
         for (var booking : testBookings) {
+            sql.update("DELETE FROM booking_price_line WHERE booking_id=?",booking.getId());
             sql.update("DELETE FROM stay_notification_intent WHERE booking_id=?",booking.getId());
             sql.update("DELETE FROM booking_status_history WHERE booking_id=?",booking.getId());
         }
