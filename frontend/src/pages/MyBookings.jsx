@@ -1,53 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { lookupBooking, cancelBooking } from '../services/api';
 import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 
-export default function MyBookings() {
+export default function MyBookings({ booking, onBookingChange }) {
   const location = useLocation();
-
-  // If navigated from confirmation or with prefilled state
-  const initialRef = location.state?.reference || '';
-  const initialEmail = location.state?.email || '';
-
-  const [bookingReference, setBookingReference] = useState(initialRef);
-  const [email, setEmail] = useState(initialEmail);
-  const [booking, setBooking] = useState(null);
+  const [showLookup, setShowLookup] = useState(location.state?.openLookup === true);
+  const [bookingReference, setBookingReference] = useState('');
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState('');
   const [cancelSuccessMsg, setCancelSuccessMsg] = useState('');
   const [showCancelModal, setShowCancelModal] = useState(false);
 
-  // Auto-lookup if both initial reference and email are supplied
-  useEffect(() => {
-    if (!initialRef || !initialEmail) return;
-
-    let isMounted = true;
-    async function autoFetch() {
-      try {
-        setLoading(true);
-        const data = await lookupBooking(initialRef.trim(), initialEmail.trim());
-        if (isMounted) setBooking(data);
-      } catch (err) {
-        if (isMounted) {
-          setError(err.status === 404
-            ? 'No reservation found matching this booking reference and email combination.'
-            : (err.message || 'Unable to retrieve booking details.'));
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }
-    autoFetch();
-    return () => { isMounted = false; };
-  }, [initialRef, initialEmail]);
-
   const handleLookupSubmit = async (e) => {
-    if (e) e.preventDefault();
+    e.preventDefault();
+    if (loading || cancelling) return;
     setError('');
     setCancelSuccessMsg('');
-    setBooking(null);
 
     if (!bookingReference.trim() || !email.trim()) {
       setError('Both booking reference and email address are required.');
@@ -57,7 +28,10 @@ export default function MyBookings() {
     try {
       setLoading(true);
       const data = await lookupBooking(bookingReference.trim(), email.trim());
-      setBooking(data);
+      onBookingChange(data);
+      setEmail('');
+      setBookingReference('');
+      setShowLookup(false);
     } catch (err) {
       if (err.status === 404) {
         setError('No reservation found matching this booking reference and email combination.');
@@ -70,20 +44,24 @@ export default function MyBookings() {
   };
 
   const handleCancelBooking = async () => {
-    if (!booking?.cancellable) return;
+    if (!booking?.cancellable || loading || cancelling) return;
     try {
       setCancelling(true);
       setError('');
       const updated = await cancelBooking(booking.bookingReference, booking.email);
-      setBooking(updated);
+      onBookingChange((current) => current?.bookingReference === booking.bookingReference ? updated : current);
       setShowCancelModal(false);
       setCancelSuccessMsg('Your booking has been successfully cancelled. The room inventory has been released.');
     } catch (err) {
       setError(err.message || 'Unable to cancel booking.');
       if (err.code === 'CANCELLATION_WINDOW_CLOSED') {
-        setBooking((current) => current && { ...current, cancellable: false });
+        onBookingChange((current) => current?.bookingReference === booking.bookingReference
+          ? { ...current, cancellable: false }
+          : current);
       } else if (err.code === 'BOOKING_STATE_CONFLICT') {
-        setBooking((current) => current && { ...current, status: 'CANCELLED', cancellable: false });
+        onBookingChange((current) => current?.bookingReference === booking.bookingReference
+          ? { ...current, status: 'CANCELLED', cancellable: false }
+          : current);
       }
       setShowCancelModal(false);
     } finally {
@@ -97,65 +75,83 @@ export default function MyBookings() {
         <div className="text-center mb-4">
           <h1 className="h2 fw-bold text-dark mb-1">Manage Your Reservation</h1>
           <p className="text-muted small">
-            Retrieve your booking details or request a cancellation using your booking reference and email.
+            {booking
+              ? 'See your reservation details, postcard, and cancellation options.'
+              : 'Find an earlier reservation with its booking reference and email.'}
           </p>
         </div>
 
-        {/* Lookup Form */}
-        <div className="card p-4 border bg-white rounded shadow-sm mb-4">
-          <form onSubmit={handleLookupSubmit}>
-            <div className="row g-3">
-              <div className="col-md-6">
-                <label htmlFor="lookupRef" className="form-label fw-semibold small text-muted">
-                  Booking Reference Code
-                </label>
-                <input
-                  id="lookupRef"
-                  type="text"
-                  className="form-control font-monospace text-uppercase"
-                  placeholder="e.g. TT-GOA-4891"
-                  value={bookingReference}
-                  onChange={(e) => setBookingReference(e.target.value)}
-                  maxLength={30}
-                  required
-                />
-              </div>
-
-              <div className="col-md-6">
-                <label htmlFor="lookupEmailInput" className="form-label fw-semibold small text-muted">
-                  Booking Email Address
-                </label>
-                <input
-                  id="lookupEmailInput"
-                  type="email"
-                  className="form-control"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  maxLength={254}
-                  required
-                />
-              </div>
-
-              <div className="col-12 mt-3">
-                <button
-                  type="submit"
-                  className="btn btn-tt-primary w-100 py-2"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                      Verifying & Retrieving...
-                    </>
-                  ) : (
-                    'Retrieve Reservation'
-                  )}
-                </button>
-              </div>
-            </div>
-          </form>
+        <div className="d-flex justify-content-center mb-3">
+          <button
+            type="button"
+            className="btn btn-tt-outline btn-sm"
+            onClick={() => setShowLookup((shown) => !shown)}
+            aria-expanded={showLookup}
+            aria-controls={showLookup ? 'booking-lookup' : undefined}
+            disabled={loading || cancelling}
+          >
+            {showLookup ? 'Hide booking lookup' : 'Find a booking'}
+          </button>
         </div>
+        {/* Lookup Form */}
+        {showLookup && (
+          <div id="booking-lookup" className="card p-4 border bg-white rounded shadow-sm mb-4">
+            <form onSubmit={handleLookupSubmit}>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label htmlFor="lookupRef" className="form-label fw-semibold small text-muted">
+                    Booking Reference Code
+                  </label>
+                  <input
+                    id="lookupRef"
+                    type="text"
+                    className="form-control font-monospace text-uppercase"
+                    placeholder="e.g. TT-GOA-4891"
+                    autoComplete="off"
+                    value={bookingReference}
+                    onChange={(e) => setBookingReference(e.target.value)}
+                    maxLength={30}
+                    required
+                  />
+                </div>
+
+                <div className="col-md-6">
+                  <label htmlFor="lookupEmailInput" className="form-label fw-semibold small text-muted">
+                    Booking Email Address
+                  </label>
+                  <input
+                    id="lookupEmailInput"
+                    type="email"
+                    className="form-control"
+                    placeholder="name@example.com"
+                    autoComplete="off"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    maxLength={254}
+                    required
+                  />
+                </div>
+
+                <div className="col-12 mt-3">
+                  <button
+                    type="submit"
+                    className="btn btn-tt-primary w-100 py-2"
+                    disabled={loading || cancelling}
+                  >
+                    {loading ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        Finding booking…
+                      </>
+                    ) : (
+                      'Search for booking'
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        )}
 
         {/* Error Notification */}
         {error && (
@@ -257,8 +253,7 @@ export default function MyBookings() {
               {/* Actions Footer */}
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
                 <Link
-                  to={`/confirmation/${encodeURIComponent(booking.bookingReference)}`}
-                  state={{ booking }}
+                  to="/confirmation"
                   className="btn btn-tt-outline btn-sm"
                 >
                   📮 View Destination Postcard
@@ -269,6 +264,7 @@ export default function MyBookings() {
                     type="button"
                     className="btn btn-outline-danger btn-sm"
                     onClick={() => setShowCancelModal(true)}
+                    disabled={loading || cancelling}
                   >
                     Cancel This Booking
                   </button>

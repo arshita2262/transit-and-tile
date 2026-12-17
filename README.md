@@ -22,7 +22,7 @@ A full-stack hotel booking application built with Java, Spring Boot, MySQL, Reac
 - Create bookings with customer details.
 - Generate a unique booking reference for each reservation.
 - Calculate booking prices on the backend.
-- Look up reservations using booking reference and email.
+- Open the active reservation directly in My Bookings. For a new session or another device, use Find a booking with the booking reference and email.
 - Cancel confirmed reservations at no charge at least 24 hours before the hotel’s check-in time (IST).
 - View booking confirmation as a travel-themed postcard.
 - Download the booking confirmation postcard as a PNG image.
@@ -189,7 +189,7 @@ npm run build
 
 GitHub Actions runs on pushes and pull requests. It verifies the Java 17 backend with a disposable MySQL 8.4 service and runs a clean install, production build, and lint with Node 24. The workflow uses only test-database credentials and does not deploy anything.
 
-For a browser smoke check, follow the local setup above and use fictional guest details: search for a hotel with future dates, reserve a stay, download its PNG postcard, look up the booking, cancel before the cutoff, and verify that availability increases for those dates.
+For a browser smoke check, use fictional guest details: search with future dates, reserve a stay, download the PNG postcard, and open Manage booking without a separate lookup. In a new tab, verify that Find a booking works with the reference and email. Cancel before the cutoff and check that availability increases.
 
 ## Design and Implementation
 

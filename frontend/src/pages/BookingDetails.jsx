@@ -3,7 +3,7 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { createBooking } from '../services/api';
 import { formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 
-export default function BookingDetails() {
+export default function BookingDetails({ onBookingChange }) {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -95,11 +95,9 @@ export default function BookingDetails() {
       // Backend call - authoritative price and lock applied in transaction
       const response = await createBooking(payload);
 
-      // Only on confirmed backend success, navigate to the confirmation postcard
-      navigate(`/confirmation/${encodeURIComponent(response.bookingReference)}`, {
-        state: { booking: response },
-        replace: true,
-      });
+      // Share the confirmed booking in memory so both screens can open it directly.
+      onBookingChange(response);
+      navigate('/confirmation', { replace: true });
     } catch (err) {
       if (err.fieldErrors && err.fieldErrors.length > 0) {
         setServerError(err.fieldErrors.join(', '));

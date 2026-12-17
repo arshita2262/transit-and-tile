@@ -1,35 +1,12 @@
 import { useState } from 'react';
-import { useLocation, useParams, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { getDestinationDetails } from '../utils/destinationData';
 import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
-import { lookupBooking } from '../services/api';
 
-export default function BookingConfirmation() {
-  const { reference } = useParams();
-  const location = useLocation();
-
-  // Booking details passed via router state from BookingDetails page
-  const [booking, setBooking] = useState(location.state?.booking || null);
-  const [loading, setLoading] = useState(false);
-  const [lookupEmail, setLookupEmail] = useState('');
-  const [lookupError, setLookupError] = useState('');
+export default function BookingConfirmation({ booking }) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [downloading, setDownloading] = useState(false);
-
-  const handleVerifyLookup = async (e) => {
-    e.preventDefault();
-    if (!lookupEmail.trim()) return;
-    try {
-      setLoading(true);
-      setLookupError('');
-      const data = await lookupBooking(reference, lookupEmail.trim());
-      setBooking(data);
-    } catch {
-      setLookupError('Could not verify booking reference and email combination.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const isCancelled = booking?.status === 'CANCELLED';
 
   const destination = getDestinationDetails(booking?.hotelLocation || '');
 
@@ -147,7 +124,7 @@ export default function BookingConfirmation() {
       ctx.fillStyle = '#475569';
       ctx.font = 'bold 8px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('CONFIRMED', pmX, pmY - 8);
+      ctx.fillText(isCancelled ? 'CANCELLED' : 'CONFIRMED', pmX, pmY - 8);
       ctx.fillText(booking.checkIn || '', pmX, pmY + 4);
       ctx.fillText('T & T', pmX, pmY + 15);
       ctx.textAlign = 'left';
@@ -169,7 +146,7 @@ export default function BookingConfirmation() {
       ctx.font = '13px sans-serif';
       ctx.fillStyle = '#334155';
       const line1 = `Your stay at ${booking.hotelName}`;
-      const line2 = `(${booking.roomName}) is officially CONFIRMED!`;
+      const line2 = isCancelled ? 'This booking has been CANCELLED.' : `(${booking.roomName}) is CONFIRMED!`;
       const line3 = `${formatDateDisplay(booking.checkIn)}  →  ${formatDateDisplay(booking.checkOut)}  ·  ${booking.nights} ${booking.nights === 1 ? 'night' : 'nights'}`;
       ctx.fillText(line1, PAD, bodyY + 73);
       ctx.fillText(line2, PAD, bodyY + 90);
@@ -302,11 +279,11 @@ export default function BookingConfirmation() {
       drawRow('Booking Total:', formatCurrency(booking.totalAmount), priceY + 62, true);
 
       // Status badge
-      ctx.fillStyle = '#dcfce7';
+      ctx.fillStyle = isCancelled ? '#fee2e2' : '#dcfce7';
       ctx.beginPath();
       ctx.roundRect(rX, priceY + 78, 90, 24, 6);
       ctx.fill();
-      ctx.fillStyle = '#166534';
+      ctx.fillStyle = isCancelled ? '#991b1b' : '#166534';
       ctx.font = 'bold 10px sans-serif';
       ctx.fillText(`● ${booking.status || 'CONFIRMED'}`, rX + 10, priceY + 94);
 
@@ -322,42 +299,18 @@ export default function BookingConfirmation() {
     }
   };
 
-  // If user refreshed directly on this URL without state, prompt for email to verify and unlock
   if (!booking) {
     return (
       <div className="container py-5 text-center">
         <div className="card p-4 mx-auto border shadow-sm" style={{ maxWidth: '480px' }}>
-          <div className="fs-1 mb-2">📮</div>
-          <h4 className="fw-bold mb-1">Retrieve Your Postcard</h4>
-          <p className="text-muted small mb-3">
-            Reference: <strong>{reference}</strong>
-          </p>
+          <div className="fs-1 mb-2" aria-hidden="true">📮</div>
+          <h1 className="h4 fw-bold mb-2">Find your postcard</h1>
           <p className="text-muted small mb-4">
-            For security, please enter the email address used during booking to display your keepsake postcard.
+            No booking is open in this session. Find it using your booking reference and email.
           </p>
-
-          <form onSubmit={handleVerifyLookup}>
-            <div className="mb-3 text-start">
-              <label htmlFor="verifyEmail" className="form-label small fw-bold text-muted">Booking Email</label>
-              <input
-                id="verifyEmail"
-                type="email"
-                className="form-control"
-                placeholder="name@example.com"
-                value={lookupEmail}
-                onChange={(e) => setLookupEmail(e.target.value)}
-                required
-              />
-            </div>
-            {lookupError && (
-              <div className="alert alert-danger py-2 small mb-3" role="alert">
-                {lookupError}
-              </div>
-            )}
-            <button type="submit" className="btn btn-tt-primary w-100" disabled={loading}>
-              {loading ? 'Verifying...' : 'Unlock Postcard'}
-            </button>
-          </form>
+          <Link to="/my-bookings" state={{ openLookup: true }} className="btn btn-tt-primary">
+            Find a booking
+          </Link>
         </div>
       </div>
     );
@@ -368,11 +321,13 @@ export default function BookingConfirmation() {
       <div className="container">
         {/* Success Banner */}
         <div className="text-center mb-4">
-          <div className="d-inline-flex align-items-center gap-2 bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill mb-2">
-            <span>✓</span>
-            <span className="fw-bold small">Booking Confirmed & Inventory Locked</span>
+          <div className={`d-inline-flex align-items-center gap-2 border px-3 py-1 rounded-pill mb-2 ${isCancelled
+            ? 'bg-danger-subtle text-danger border-danger-subtle'
+            : 'bg-success-subtle text-success border-success-subtle'}`}>
+            <span aria-hidden="true">{isCancelled ? '×' : '✓'}</span>
+            <span className="fw-bold small">{isCancelled ? 'Booking cancelled' : 'Booking confirmed'}</span>
           </div>
-          <h1 className="h2 fw-bold text-dark mb-1">Destination Postcard Confirmation</h1>
+          <h1 className="h2 fw-bold text-dark mb-1">Destination Postcard</h1>
           <p className="text-muted small">
             Keep this postcard safe. Your official booking reference is{' '}
             <strong className="text-primary font-monospace">{booking.bookingReference}</strong>
@@ -408,7 +363,7 @@ export default function BookingConfirmation() {
 
                     {/* Postmark */}
                     <div className="tt-postmark d-none d-sm-flex">
-                      <span>CONFIRMED</span>
+                      <span>{isCancelled ? 'CANCELLED' : 'CONFIRMED'}</span>
                       <span style={{ fontSize: '0.55rem' }}>{booking.checkIn}</span>
                       <span>T&amp;T</span>
                     </div>
@@ -529,7 +484,9 @@ export default function BookingConfirmation() {
                 <div className="p-3 bg-white rounded border mb-3">
                   <h6 className="fw-bold text-primary mb-2">Check-in Instructions & Policy</h6>
                   <p className="text-muted small mb-2">
-                    Present your booking reference <strong>{booking.bookingReference}</strong> and government ID upon arrival at <strong>{booking.hotelName}</strong>.
+                    {isCancelled
+                      ? 'This reservation is cancelled. The postcard is a keepsake, not a valid reservation.'
+                      : <>Present your booking reference <strong>{booking.bookingReference}</strong> and government ID upon arrival at <strong>{booking.hotelName}</strong>.</>}
                   </p>
                   <p className="text-muted small mb-0">
                     {booking.cancellationPolicy}
@@ -541,7 +498,7 @@ export default function BookingConfirmation() {
                   )}
                 </div>
                 <div className="p-3 bg-light rounded border text-muted small">
-                  <strong>Need to cancel or review?</strong> Go to <em>My Bookings</em> with your reference code <code>{booking.bookingReference}</code> and email <code>{booking.email}</code>.
+                  Use <strong>Manage booking</strong> below to see your reservation and cancellation options.
                 </div>
               </div>
             )}
@@ -569,10 +526,9 @@ export default function BookingConfirmation() {
 
           <Link
             to="/my-bookings"
-            state={{ reference: booking.bookingReference, email: booking.email }}
             className="btn btn-tt-outline"
           >
-            Manage in My Bookings →
+            Manage booking
           </Link>
 
           <Link to="/" className="btn btn-link text-decoration-none text-muted">
