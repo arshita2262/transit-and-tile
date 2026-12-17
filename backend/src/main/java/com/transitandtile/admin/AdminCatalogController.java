@@ -1,6 +1,9 @@
 package com.transitandtile.admin;
 
 import com.transitandtile.auth.AdminAccess;
+import com.transitandtile.analytics.OperationalReports;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -27,8 +30,11 @@ class AdminCatalogController {
     private final AdminStockService stock;
     private final CatalogMediaService media;
     private final AuditWriter audit;
-    AdminCatalogController(AdminAccess access,AdminCatalogService catalog,AdminStockService stock,CatalogMediaService media,AuditWriter audit){
-        this.access=access;this.catalog=catalog;this.stock=stock;this.media=media;this.audit=audit;
+    private final OperationalReports reports;
+    private final ObjectMapper json;
+    AdminCatalogController(AdminAccess access,AdminCatalogService catalog,AdminStockService stock,CatalogMediaService media,
+                           AuditWriter audit,OperationalReports reports,ObjectMapper json){
+        this.access=access;this.catalog=catalog;this.stock=stock;this.media=media;this.audit=audit;this.reports=reports;this.json=json;
     }
 
     @PostMapping("/reauthenticate")
@@ -37,9 +43,22 @@ class AdminCatalogController {
     }
 
     @GetMapping("/overview")
-    AdminCatalogService.Summary overview(@RequestParam(required=false) Long hotelId,
-            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate day,HttpServletRequest request){
-        access.require(request);return catalog.overview(hotelId,day);
+    ResponseEntity<?> overview(@RequestParam(required=false) Long hotelId,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate day,
+            @RequestParam(defaultValue="false") boolean includeVerified,HttpServletRequest request){
+        access.require(request);
+        var summary=catalog.overview(hotelId,day);
+        if(!includeVerified)return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(summary);
+        ObjectNode output=json.valueToTree(summary);
+        try{
+            var result=reports.report(summary.day().minusDays(7),summary.day(),hotelId,null,OperationalReports.Grain.MONTH,null);
+            output.set("verifiedMetrics",json.valueToTree(result.overview()));
+        }catch(org.springframework.web.server.ResponseStatusException unavailable){
+            // A paused/insufficient report must not remove routine schedule data.
+            if(unavailable.getStatusCode()!=HttpStatus.SERVICE_UNAVAILABLE&&unavailable.getStatusCode()!=HttpStatus.BAD_REQUEST)throw unavailable;
+            output.putNull("verifiedMetrics");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(output);
     }
     @GetMapping("/hotels")
     AdminCatalogService.Page<AdminCatalogService.HotelLine> hotels(@RequestParam(required=false) String q,
