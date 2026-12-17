@@ -21,6 +21,7 @@ export default function BookingDetails() {
     checkOut = '',
     nights = 1,
     estimatedTotal = 0,
+    cancellationPolicy,
   } = bookingState;
 
   // Form State
@@ -243,9 +244,11 @@ export default function BookingDetails() {
                   )}
                 </button>
 
-                <p className="text-center text-muted small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
-                  By confirming, you agree to the hotel cancellation policy.
-                </p>
+                {cancellationPolicy && (
+                  <p className="text-center text-muted small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
+                    {cancellationPolicy}
+                  </p>
+                )}
               </form>
             </div>
           </div>
@@ -286,8 +289,8 @@ export default function BookingDetails() {
                   <span>{formatCurrency(pricePerNight * nights)}</span>
                 </div>
                 <div className="d-flex justify-content-between text-muted small mb-2">
-                  <span>Taxes & Fees</span>
-                  <span className="text-success fw-semibold">Included</span>
+                  <span>Payment</span>
+                  <span>No payment in this demo</span>
                 </div>
                 <div className="d-flex justify-content-between fw-bold pt-2 border-top text-dark fs-5">
                   <span>Estimated Total</span>

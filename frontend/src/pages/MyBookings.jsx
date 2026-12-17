@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { lookupBooking, cancelBooking } from '../services/api';
-import { formatCurrency, formatDateDisplay } from '../utils/dateUtils';
+import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 
 export default function MyBookings() {
   const location = useLocation();
@@ -70,7 +70,7 @@ export default function MyBookings() {
   };
 
   const handleCancelBooking = async () => {
-    if (!booking) return;
+    if (!booking?.cancellable) return;
     try {
       setCancelling(true);
       setError('');
@@ -79,7 +79,12 @@ export default function MyBookings() {
       setShowCancelModal(false);
       setCancelSuccessMsg('Your booking has been successfully cancelled. The room inventory has been released.');
     } catch (err) {
-      setError(err.message || 'Unable to cancel booking. It may have already been cancelled.');
+      setError(err.message || 'Unable to cancel booking.');
+      if (err.code === 'CANCELLATION_WINDOW_CLOSED') {
+        setBooking((current) => current && { ...current, cancellable: false });
+      } else if (err.code === 'BOOKING_STATE_CONFLICT') {
+        setBooking((current) => current && { ...current, status: 'CANCELLED', cancellable: false });
+      }
       setShowCancelModal(false);
     } finally {
       setCancelling(false);
@@ -243,6 +248,12 @@ export default function MyBookings() {
                 </div>
               </div>
 
+              {booking.status === 'CONFIRMED' && booking.cancellationDeadline && (
+                <p className="text-muted small mb-3">
+                  Free cancellation deadline: <strong>{formatCancellationDeadline(booking.cancellationDeadline)}</strong>.
+                </p>
+              )}
+
               {/* Actions Footer */}
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
                 <Link
@@ -253,7 +264,7 @@ export default function MyBookings() {
                   📮 View Destination Postcard
                 </Link>
 
-                {booking.status === 'CONFIRMED' ? (
+                {booking.cancellable && (
                   <button
                     type="button"
                     className="btn btn-outline-danger btn-sm"
@@ -261,10 +272,12 @@ export default function MyBookings() {
                   >
                     Cancel This Booking
                   </button>
-                ) : (
-                  <span className="text-muted small fst-italic">
-                    This reservation has been cancelled.
-                  </span>
+                )}
+                {booking.status === 'CONFIRMED' && !booking.cancellable && (
+                  <span className="text-muted small fst-italic">The online cancellation deadline has passed.</span>
+                )}
+                {booking.status === 'CANCELLED' && (
+                  <span className="text-muted small fst-italic">This reservation has been cancelled.</span>
                 )}
               </div>
             </div>

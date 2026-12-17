@@ -3,7 +3,9 @@ package com.transitandtile.repository;
 import com.transitandtile.entity.Booking;
 import com.transitandtile.entity.BookingStatus;
 import com.transitandtile.repository.projection.StayDates;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -24,6 +26,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
      * Find booking by reference and case-insensitive email for secure verification.
      */
     Optional<Booking> findByBookingReferenceAndEmailIgnoreCase(String bookingReference, String email);
+
+    /** Lock the reservation row so two cancellation requests cannot both change its status. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Booking b WHERE b.bookingReference = :reference AND LOWER(b.email) = LOWER(:email)")
+    Optional<Booking> findForCancellation(@Param("reference") String reference, @Param("email") String email);
 
     /**
      * List all bookings for a room category.

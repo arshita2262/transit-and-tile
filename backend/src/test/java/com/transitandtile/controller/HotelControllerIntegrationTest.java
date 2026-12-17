@@ -98,6 +98,7 @@ class HotelControllerIntegrationTest {
         mockMvc.perform(get("/api/hotels/1")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancellationPolicy", containsString("at least 24 hours")))
                 .andExpect(jsonPath("$.id", is(1)))
                 .andExpect(jsonPath("$.name", is("The Grand Heritage Haveli")))
                 .andExpect(jsonPath("$.location", is("Jaipur, Rajasthan")))

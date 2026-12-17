@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useParams, Link } from 'react-router-dom';
 import { getDestinationDetails } from '../utils/destinationData';
-import { formatCurrency, formatDateDisplay } from '../utils/dateUtils';
+import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 import { lookupBooking } from '../services/api';
 
 export default function BookingConfirmation() {
@@ -532,8 +532,13 @@ export default function BookingConfirmation() {
                     Present your booking reference <strong>{booking.bookingReference}</strong> and government ID upon arrival at <strong>{booking.hotelName}</strong>.
                   </p>
                   <p className="text-muted small mb-0">
-                    Standard check-in is 2:00 PM; check-out is 11:00 AM. Free cancellation is permitted up to 48 hours prior to check-in via the "My Bookings" portal.
+                    {booking.cancellationPolicy}
                   </p>
+                  {booking.cancellationDeadline && booking.status === 'CONFIRMED' && (
+                    <p className="text-muted small mt-2 mb-0">
+                      Free cancellation deadline: <strong>{formatCancellationDeadline(booking.cancellationDeadline)}</strong>.
+                    </p>
+                  )}
                 </div>
                 <div className="p-3 bg-light rounded border text-muted small">
                   <strong>Need to cancel or review?</strong> Go to <em>My Bookings</em> with your reference code <code>{booking.bookingReference}</code> and email <code>{booking.email}</code>.

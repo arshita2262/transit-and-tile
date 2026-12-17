@@ -23,7 +23,7 @@ A full-stack hotel booking application built with Java, Spring Boot, MySQL, Reac
 - Generate a unique booking reference for each reservation.
 - Calculate booking prices on the backend.
 - Look up reservations using booking reference and email.
-- Cancel existing reservations.
+- Cancel confirmed reservations at no charge at least 24 hours before the hotel’s check-in time (IST).
 - View booking confirmation as a travel-themed postcard.
 - Download the booking confirmation postcard as a PNG image.
 - View and filter bookings in the My Bookings section.

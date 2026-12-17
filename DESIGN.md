@@ -394,6 +394,9 @@ Email comparison is case-insensitive, and the input is normalized before lookup.
 
 
 
+The backend verifies the booking reference and email, locks the reservation row, and checks the hotel's check-in time in Asia/Kolkata. A confirmed booking can be cancelled before or exactly at the 24-hour deadline. A later request returns HTTP 409 (CANCELLATION_WINDOW_CLOSED) and keeps the booking confirmed. This demo does not charge or process refunds.
+
+
 Cancellation changes the booking status from CONFIRMED to CANCELLED.
 
 

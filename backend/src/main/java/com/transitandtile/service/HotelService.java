@@ -96,7 +96,7 @@ public class HotelService {
                 hotel.getImageUrls(),
                 hotel.getCheckInTime(),
                 hotel.getCheckOutTime(),
-                hotel.getCancellationPolicy(),
+                CancellationPolicy.DESCRIPTION,
                 roomResponse
         );
     }

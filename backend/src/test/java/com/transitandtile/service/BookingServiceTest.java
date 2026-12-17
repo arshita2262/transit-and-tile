@@ -19,8 +19,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -54,7 +57,8 @@ class BookingServiceTest {
     @BeforeEach
     void setUp() {
         bookingService = new BookingService(roomTypeRepository, bookingRepository, referenceGenerator,
-                new RoomInventory(bookingRepository));
+                new RoomInventory(bookingRepository),
+                new CancellationPolicy(Clock.fixed(Instant.parse("2000-01-01T00:00:00Z"), ZoneOffset.UTC)));
 
         hotel = new Hotel("Test Hotel", "Candolim, Goa", "A beautiful hotel",
                 java.util.List.of("Pool", "Wi-Fi"), new BigDecimal("4.5"),
@@ -397,7 +401,7 @@ class BookingServiceTest {
                 BookingStatus.CONFIRMED, null);
         booking.setId(10L);
 
-        when(bookingRepository.findByBookingReferenceAndEmailIgnoreCase("TT-GOA-1234", "priya@example.com"))
+        when(bookingRepository.findForCancellation("TT-GOA-1234", "priya@example.com"))
                 .thenReturn(Optional.of(booking));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -411,7 +415,7 @@ class BookingServiceTest {
     @Test
     @DisplayName("cancelBooking: throws BookingNotFoundException when reference or email does not match")
     void shouldThrowBookingNotFoundExceptionWhenCancelFails() {
-        when(bookingRepository.findByBookingReferenceAndEmailIgnoreCase(any(), any()))
+        when(bookingRepository.findForCancellation(any(), any()))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> bookingService.cancelBooking("TT-WRONG-0000",
@@ -430,7 +434,7 @@ class BookingServiceTest {
                 BookingStatus.CANCELLED, null);
         booking.setId(10L);
 
-        when(bookingRepository.findByBookingReferenceAndEmailIgnoreCase("TT-GOA-1234", "priya@example.com"))
+        when(bookingRepository.findForCancellation("TT-GOA-1234", "priya@example.com"))
                 .thenReturn(Optional.of(booking));
 
         assertThatThrownBy(() -> bookingService.cancelBooking("TT-GOA-1234",

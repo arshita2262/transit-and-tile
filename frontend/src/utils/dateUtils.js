@@ -40,6 +40,22 @@ export function formatDateDisplay(dateStr) {
   });
 }
 
+const indiaDeadlineFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+});
+
+export function formatCancellationDeadline(timestamp) {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime()) ? '' : indiaDeadlineFormatter.format(date);
+}
+
 export function formatCurrency(amount) {
   if (amount === undefined || amount === null) return '₹0.00';
   const num = typeof amount === 'number' ? amount : parseFloat(amount);

@@ -99,6 +99,7 @@ export default function HotelDetails() {
         roomTypeId: hotel.roomType.id,
         roomName: hotel.roomType.roomName,
         pricePerNight: hotel.roomType.pricePerNight,
+        cancellationPolicy: hotel.cancellationPolicy,
         checkIn,
         checkOut,
         nights,
@@ -333,8 +334,8 @@ export default function HotelDetails() {
                   <span>{formatCurrency(pricePerNight * nights)}</span>
                 </div>
                 <div className="d-flex justify-content-between text-muted small mb-2">
-                  <span>Taxes & Service Fees</span>
-                  <span className="text-success fw-semibold">Included</span>
+                  <span>Payment</span>
+                  <span>No payment in this demo</span>
                 </div>
                 <div className="d-flex justify-content-between fw-bold pt-2 border-top text-dark">
                   <span>Estimated Total</span>
@@ -367,7 +368,7 @@ export default function HotelDetails() {
 
               <div className="text-center mt-3">
                 <small className="text-muted">
-                  🔒 Instant confirmation &bull; No upfront card required
+                  Demo reservation &bull; No payment collected
                 </small>
               </div>
             </div>

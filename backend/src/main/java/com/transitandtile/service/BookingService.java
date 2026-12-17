@@ -10,6 +10,7 @@ import com.transitandtile.entity.Hotel;
 import com.transitandtile.entity.RoomType;
 import com.transitandtile.exception.BookingConflictException;
 import com.transitandtile.exception.BookingNotFoundException;
+import com.transitandtile.exception.CancellationWindowClosedException;
 import com.transitandtile.exception.InvalidDateRangeException;
 import com.transitandtile.exception.ResourceNotFoundException;
 import com.transitandtile.exception.RoomNotAvailableException;
@@ -25,6 +26,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
@@ -48,15 +50,18 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final BookingReferenceGenerator referenceGenerator;
     private final RoomInventory roomInventory;
+    private final CancellationPolicy cancellationPolicy;
 
     public BookingService(RoomTypeRepository roomTypeRepository,
                           BookingRepository bookingRepository,
                           BookingReferenceGenerator referenceGenerator,
-                          RoomInventory roomInventory) {
+                          RoomInventory roomInventory,
+                          CancellationPolicy cancellationPolicy) {
         this.roomTypeRepository = roomTypeRepository;
         this.bookingRepository = bookingRepository;
         this.referenceGenerator = referenceGenerator;
         this.roomInventory = roomInventory;
+        this.cancellationPolicy = cancellationPolicy;
     }
 
     /**
@@ -146,11 +151,12 @@ public class BookingService {
      * @return updated BookingResponse
      * @throws BookingNotFoundException if reference/email not found
      * @throws BookingConflictException if booking is already cancelled
+     * @throws CancellationWindowClosedException if the 24-hour cancellation deadline has passed
      */
     @Transactional
     public BookingResponse cancelBooking(String reference, BookingCancelRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        Booking booking = bookingRepository.findByBookingReferenceAndEmailIgnoreCase(
+        Booking booking = bookingRepository.findForCancellation(
                 reference.trim(), normalizedEmail
         ).orElseThrow(BookingNotFoundException::new);
 
@@ -158,11 +164,15 @@ public class BookingService {
             throw new BookingConflictException("Booking is already cancelled.");
         }
 
+        RoomType roomType = booking.getRoomType();
+        Hotel hotel = roomType.getHotel();
+        OffsetDateTime deadline = cancellationPolicy.deadline(booking.getCheckIn(), hotel.getCheckInTime());
+        if (!cancellationPolicy.isWithinWindow(deadline)) {
+            throw new CancellationWindowClosedException();
+        }
+
         booking.setStatus(BookingStatus.CANCELLED);
         Booking updated = bookingRepository.save(booking);
-
-        RoomType roomType = updated.getRoomType();
-        Hotel hotel = roomType.getHotel();
         long nights = ChronoUnit.DAYS.between(updated.getCheckIn(), updated.getCheckOut());
 
         log.info("Booking cancelled: reference={}", reference);
@@ -213,7 +223,7 @@ public class BookingService {
      * Never returns JPA entities to the controller.
      */
     private BookingResponse toResponse(Booking booking, Hotel hotel, RoomType roomType, long nights) {
-        return new BookingResponse(
+        BookingResponse response = new BookingResponse(
                 booking.getBookingReference(),
                 booking.getStatus().name(),
                 hotel.getId(),
@@ -231,6 +241,12 @@ public class BookingService {
                 booking.getTotalAmount(),
                 booking.getCreatedAt()
         );
+        OffsetDateTime deadline = cancellationPolicy.deadline(booking.getCheckIn(), hotel.getCheckInTime());
+        response.setCancellationDeadline(deadline);
+        response.setCancellable(booking.getStatus() == BookingStatus.CONFIRMED
+                && cancellationPolicy.isWithinWindow(deadline));
+        response.setCancellationPolicy(CancellationPolicy.DESCRIPTION);
+        return response;
     }
 
     /**

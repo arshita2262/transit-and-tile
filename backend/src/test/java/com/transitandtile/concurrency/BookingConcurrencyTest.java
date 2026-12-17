@@ -1,6 +1,8 @@
 package com.transitandtile.concurrency;
 
 import com.transitandtile.dto.request.BookingRequest;
+import com.transitandtile.dto.request.BookingCancelRequest;
+import com.transitandtile.exception.BookingConflictException;
 import com.transitandtile.entity.Booking;
 import com.transitandtile.entity.BookingStatus;
 import com.transitandtile.entity.Hotel;
@@ -170,5 +172,38 @@ class BookingConcurrencyTest {
         assertThat(confirmedCount)
                 .as("Database must contain exactly 1 CONFIRMED booking")
                 .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("MySQL InnoDB: concurrent cancellation requests release a booking only once")
+    void shouldCancelOnlyOnceWhenRequestsArriveTogether() throws Exception {
+        String email = "concurrent-cancel@example.com";
+        var booking = bookingService.createBooking(new BookingRequest(
+                testRoomType.getId(), "Concurrent Cancellation Guest", email, "+919876543210",
+                TEST_CHECK_IN, TEST_CHECK_OUT));
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Boolean> cancel = () -> {
+            start.await();
+            try {
+                bookingService.cancelBooking(booking.getBookingReference(), new BookingCancelRequest(email));
+                return true;
+            } catch (BookingConflictException alreadyCancelled) {
+                return false;
+            }
+        };
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> first = executor.submit(cancel);
+            Future<Boolean> second = executor.submit(cancel);
+            start.countDown();
+            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+            assertThat(bookingRepository.findByBookingReference(booking.getBookingReference()))
+                    .hasValueSatisfying(row -> assertThat(row.getStatus()).isEqualTo(BookingStatus.CANCELLED));
+            assertThat(bookingRepository.findOverlappingStays(
+                    testRoomType.getId(), BookingStatus.CONFIRMED, TEST_CHECK_IN, TEST_CHECK_OUT)).isEmpty();
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }

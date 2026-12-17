@@ -3,19 +3,31 @@ package com.transitandtile.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.transitandtile.repository.BookingRepository;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -52,6 +64,14 @@ class BookingIntegrationTest {
 
     @Autowired
     private BookingRepository bookingRepository;
+
+    @MockBean
+    private Clock bookingClock;
+
+    @BeforeEach
+    void useCurrentTimeForOrdinaryBookingTests() {
+        when(bookingClock.instant()).thenReturn(Instant.now());
+    }
 
     @AfterEach
     void cleanup() {
@@ -302,5 +322,59 @@ class BookingIntegrationTest {
                         .content(cancelJson))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code", is("BOOKING_STATE_CONFLICT")));
+    }
+
+    @ParameterizedTest(name = "Cancellation {0} second(s) from the deadline returns HTTP {1}")
+    @CsvSource({"-1, 200", "0, 200", "1, 409"})
+    void shouldEnforceTheExactHotelLocalCancellationCutoff(long secondsFromDeadline, int expectedStatus)
+            throws Exception {
+        OffsetDateTime cutoff = CHECK_IN.minusDays(1).atTime(14, 0)
+                .atZone(ZoneId.of("Asia/Kolkata")).toOffsetDateTime();
+
+        String response = mockMvc.perform(post("/api/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validBookingJson(1L, CHECK_IN.toString(), CHECK_OUT.toString())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cancellable", is(true)))
+                .andExpect(jsonPath("$.cancellationPolicy", containsString("24 hours")))
+                .andReturn().getResponse().getContentAsString();
+        var confirmation = objectMapper.readTree(response);
+        assertEquals(cutoff.toInstant(), OffsetDateTime.parse(
+                confirmation.get("cancellationDeadline").asText()).toInstant());
+        String ref = confirmation.get("bookingReference").asText();
+        when(bookingClock.instant()).thenReturn(cutoff.toInstant().plusSeconds(secondsFromDeadline));
+
+        String lookupJson = objectMapper.writeValueAsString(Map.of(
+                "bookingReference", ref, "email", "integtest@example.com"));
+        mockMvc.perform(post("/api/bookings/lookup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(lookupJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancellable", is(expectedStatus == 200)));
+
+        String cancelJson = objectMapper.writeValueAsString(Map.of("email", "integtest@example.com"));
+        var cancellation = mockMvc.perform(patch("/api/bookings/{reference}/cancel", ref)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cancelJson))
+                .andExpect(status().is(expectedStatus));
+        if (expectedStatus == 200) {
+            cancellation.andExpect(jsonPath("$.status", is("CANCELLED")))
+                    .andExpect(jsonPath("$.cancellable", is(false)));
+        } else {
+            cancellation.andExpect(jsonPath("$.code", is("CANCELLATION_WINDOW_CLOSED")));
+        }
+
+        mockMvc.perform(post("/api/bookings/lookup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(lookupJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is(expectedStatus == 200 ? "CANCELLED" : "CONFIRMED")))
+                .andExpect(jsonPath("$.cancellable", is(false)));
+
+        mockMvc.perform(get("/api/hotels/1/availability")
+                        .param("checkIn", CHECK_IN.toString())
+                        .param("checkOut", CHECK_OUT.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableRooms", is(expectedStatus == 200 ? 8 : 7)));
     }
 }

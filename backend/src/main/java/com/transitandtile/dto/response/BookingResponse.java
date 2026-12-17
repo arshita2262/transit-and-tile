@@ -3,6 +3,7 @@ package com.transitandtile.dto.response;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 /**
  * Outbound DTO for POST /api/bookings.
@@ -27,6 +28,9 @@ public class BookingResponse {
     private BigDecimal pricePerNight;
     private BigDecimal totalAmount;
     private LocalDateTime createdAt;
+    private OffsetDateTime cancellationDeadline;
+    private boolean cancellable;
+    private String cancellationPolicy;
 
     public BookingResponse() {
     }
@@ -182,5 +186,29 @@ public class BookingResponse {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public OffsetDateTime getCancellationDeadline() {
+        return cancellationDeadline;
+    }
+
+    public void setCancellationDeadline(OffsetDateTime cancellationDeadline) {
+        this.cancellationDeadline = cancellationDeadline;
+    }
+
+    public boolean isCancellable() {
+        return cancellable;
+    }
+
+    public void setCancellable(boolean cancellable) {
+        this.cancellable = cancellable;
+    }
+
+    public String getCancellationPolicy() {
+        return cancellationPolicy;
+    }
+
+    public void setCancellationPolicy(String cancellationPolicy) {
+        this.cancellationPolicy = cancellationPolicy;
     }
 }
