@@ -36,7 +36,7 @@ public class RoomType {
     @Column(name = "description", nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "price_per_night", nullable = false, precision = 10, scale = 2)
+    @Column(name = "price_per_night", nullable = false, precision = 14, scale = 2)
     private BigDecimal pricePerNight;
 
     @Column(name = "capacity", nullable = false)

@@ -15,6 +15,11 @@ import java.util.List;
 })
 public class Hotel {
 
+    @Column(name = "weekend_mask", nullable = false)
+    private int weekendMask = 96;
+
+    public int getWeekendMask() { return weekendMask; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "hotel_id")

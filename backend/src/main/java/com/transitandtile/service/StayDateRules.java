@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class StayDateRules {
+    public static final int MAX_STAY_NIGHTS = 366;
     private final Clock clock;
     public StayDateRules(Clock clock) { this.clock = clock; }
 
@@ -16,6 +17,8 @@ public class StayDateRules {
             throw new InvalidDateRangeException("Both check-in and check-out dates are required.");
         if (!checkOut.isAfter(checkIn))
             throw new InvalidDateRangeException("Check-out date must be strictly after check-in date.");
+        if (java.time.temporal.ChronoUnit.DAYS.between(checkIn,checkOut)>MAX_STAY_NIGHTS)
+            throw new InvalidDateRangeException("Choose a stay of at most "+MAX_STAY_NIGHTS+" nights.");
     }
 
     public void validate(LocalDate checkIn, LocalDate checkOut, ZoneId hotelZone) {

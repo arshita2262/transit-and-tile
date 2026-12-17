@@ -44,10 +44,10 @@ public class Booking {
     @Column(name = "check_out", nullable = false)
     private LocalDate checkOut;
 
-    @Column(name = "price_per_night_at_booking", nullable = false, precision = 10, scale = 2)
+    @Column(name = "price_per_night_at_booking", nullable = false, precision = 14, scale = 2)
     private BigDecimal pricePerNightAtBooking;
 
-    @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
+    @Column(name = "total_amount", nullable = false, precision = 14, scale = 2)
     private BigDecimal totalAmount;
 
     @Enumerated(EnumType.STRING)
@@ -68,7 +68,7 @@ public class Booking {
     private LocalDateTime cancelledAt;
     @Column(name = "cancellation_reason", length = 40)
     private String cancellationReason;
-    @Column(name = "cancellation_fee", precision = 10, scale = 2)
+    @Column(name = "cancellation_fee", precision = 14, scale = 2)
     private BigDecimal cancellationFee;
 
     public long getCancellationPolicyId() { return cancellationPolicyId; }
