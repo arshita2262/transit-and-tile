@@ -35,7 +35,7 @@ async function apiFetch(path, options = {}) {
   }
 
   if (response.status === 204) return null;
-  return response.json();
+  return options.headers?.Accept === 'application/pdf' ? response.blob() : response.json();
 }
 
 /**
@@ -154,5 +154,10 @@ const myReview = (reference) => '/me/bookings/'+encodeURIComponent(reference)+'/
 export const getMyReview = (reference,signal) => apiFetch('/v1'+myReview(reference),{signal,cache:'no-store'});
 export const changeMyReview = (reference,draft) => change(myReview(reference),'PUT',draft);
 export const withdrawMyReview = (reference,version) => change(myReview(reference)+'/withdraw','POST',{version});
+
+export const getInbox = (page,signal) => apiFetch('/v1/me/notifications?' + new URLSearchParams({page}),{signal,cache:'no-store'});
+export const markNoticeRead = (id) => change('/me/notifications/'+encodeURIComponent(id)+'/read','POST');
+export const downloadConfirmation = (reference) => apiFetch('/v1/bookings/'+encodeURIComponent(reference)+'/confirmation-document',
+  {cache:'no-store',headers:{Accept:'application/pdf'}});
 
 export { apiFetch };

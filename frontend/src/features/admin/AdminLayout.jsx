@@ -1,3 +1,4 @@
+import OperationalReports from './OperationalReports';
 import ReviewModeration from './ReviewModeration';
 import { useState } from 'react';
 import Arrivals from './Arrivals';
@@ -13,7 +14,7 @@ function Overview() {
   const [day,setDay]=useState('');
   const [hotelId,setHotelId]=useState('');
   const {data:properties}=useStaffRead('/hotels?size=50');
-  const {data,error}=useStaffRead('/overview?'+staffQuery({ hotelId,day }));
+  const {data,error}=useStaffRead('/overview?'+staffQuery({ hotelId,day,includeVerified:true }));
   const cards=data? [
     ['Properties',data.hotels,`${data.activeHotels} active`],
     ['Room categories',data.categories,`${data.activeCategories} on sale`],
@@ -43,7 +44,17 @@ function Overview() {
         </div>
       </div>)}
     </div>
-    <p className="small text-muted mt-3">The day filters scheduled arrivals and departures only. Those dates are not proof that a guest checked in or out.</p>
+    <p className="small text-muted mt-3">Scheduled dates are not proof that a guest checked in or out.</p>
+    {data&&<section className="border rounded p-3 mb-4" aria-label="Verified seven-day metrics">
+      <h3 className="h6">Verified seven-day metrics</h3>
+      {data.verifiedMetrics?<p className="mb-2">
+        {data.verifiedMetrics.from} to {data.verifiedMetrics.to} (end excluded) · {data.verifiedMetrics.firstConfirmations} first confirmations ·{' '}
+        {formatCurrency(data.verifiedMetrics.bookedValue)} booked, not collected ·{' '}
+        {data.verifiedMetrics.occupancyPercent==null?'Occupancy not available':`${Number(data.verifiedMetrics.occupancyPercent).toFixed(1)}% actual occupancy`}.
+        {!data.verifiedMetrics.complete&&<> Stock history verified for {data.verifiedMetrics.knownCategoryNights} of {data.verifiedMetrics.expectedCategoryNights} category-nights.</>}
+      </p>:<p className="mb-2">Verified metrics are not available for this selection.</p>}
+      <Link to="/admin/reports">See report filters and trends</Link>
+    </section>}
   </>;
 }
 
@@ -148,7 +159,7 @@ export default function AdminLayout() {
       <div className="small text-primary fw-semibold text-uppercase">Transit &amp; Tile · Platform administration</div>
       <h1 className="h2">Staff workspace</h1>
       <nav className="d-flex gap-2 flex-wrap mt-3" aria-label="Staff sections">
-        {[['/admin','Overview'],['/admin/hotels','Properties'],['/admin/stays','Arrivals and departures'],['/admin/policies','Cancellation policies'],['/admin/users','Customers'],['/admin/reviews','Reviews'],['/admin/audit','Audit log']].map(([path,label])=>
+        {[['/admin','Overview'],['/admin/hotels','Properties'],['/admin/stays','Arrivals and departures'],['/admin/policies','Cancellation policies'],['/admin/users','Customers'],['/admin/reviews','Reviews'],['/admin/reports','Reports'],['/admin/audit','Audit log']].map(([path,label])=>
           <NavLink end={path==='/admin'} className={({isActive})=>`btn ${isActive?'btn-tt-primary':'btn-tt-outline'}`}
             to={path} key={path}>{label}</NavLink>)}
       </nav>
@@ -163,6 +174,7 @@ export default function AdminLayout() {
       <Route path="policies" element={<CancellationPolicies />} />
       <Route path="users" element={<Customers />} />
       <Route path="reviews" element={<ReviewModeration />} />
+      <Route path="reports" element={<OperationalReports />} />
       <Route path="audit" element={<AuditStream />} />
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

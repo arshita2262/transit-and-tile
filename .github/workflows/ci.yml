@@ -39,12 +39,12 @@ jobs:
           java-version: "17"
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - name: Create separate disposable upgrade fixture schema
+      - name: Create separate disposable upgrade and notice fixture schemas
         env:
           MYSQL_CONTAINER: ${{ job.services.mysql.id }}
           MYSQL_PWD: transit_ci_root_fixture_only
         run: |
-          docker exec -e MYSQL_PWD="$MYSQL_PWD" "$MYSQL_CONTAINER" mysql -u root -e "CREATE DATABASE transit_and_tile_upgrade_test_db; GRANT ALL ON transit_and_tile_upgrade_test_db.* TO 'transit_ci'@'%';"
+          docker exec -e MYSQL_PWD="$MYSQL_PWD" "$MYSQL_CONTAINER" mysql -u root -e "CREATE DATABASE transit_and_tile_upgrade_test_db; GRANT ALL ON transit_and_tile_upgrade_test_db.* TO 'transit_ci'@'%'; CREATE DATABASE transit_and_tile_notice_test_db; GRANT ALL ON transit_and_tile_notice_test_db.* TO 'transit_ci'@'%';"
       - name: Verify backend
         working-directory: backend
         # These credentials are for the disposable service above, never for a real database.
@@ -54,6 +54,7 @@ jobs:
           SPRING_PROFILES_ACTIVE: ci
           TT_CI_MYSQL_FRESH_URL: "jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports['3306'] }}/transit_and_tile_test_db?sslMode=DISABLED&allowPublicKeyRetrieval=true"
           TT_CI_MYSQL_UPGRADE_URL: "jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports['3306'] }}/transit_and_tile_upgrade_test_db?sslMode=DISABLED&allowPublicKeyRetrieval=true"
+          TT_CI_MYSQL_NOTICE_URL: "jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports['3306'] }}/transit_and_tile_notice_test_db?sslMode=DISABLED&allowPublicKeyRetrieval=true"
           DB_PORT: ${{ job.services.mysql.ports['3306'] }}
           DB_NAME: transit_and_tile_test_db
           DB_USERNAME: transit_ci

@@ -58,7 +58,10 @@ export function Profile() {
     setFeedback({ text: '', error: false });
     try {
       const values = Object.fromEntries(new FormData(event.currentTarget));
-      updateActor(await updateProfile({ ...values, version: actor.version }));
+      updateActor(await updateProfile({
+        name:values.name,phone:values.phone,version:actor.version,
+        ...(actor.role==='CUSTOMER'?{stayEmailUpdates:values.stayEmailUpdates==='on',preArrivalReminders:values.preArrivalReminders==='on'}:{}),
+      }));
       setFeedback({ text: 'Profile updated.', error: false });
     } catch (error) {
       setFeedback({ text: error.fieldErrors?.join(' ') || error.message, error: true });
@@ -75,6 +78,14 @@ export function Profile() {
       <input className="form-control mb-3" id="profileName" name="name" defaultValue={actor.name} required maxLength={120} autoComplete="name" />
       <label className="form-label" htmlFor="profilePhone">Phone (optional)</label>
       <input className="form-control mb-3" id="profilePhone" name="phone" defaultValue={actor.phone || ''} autoComplete="tel" type="tel" maxLength={25} />
+      {actor.role==='CUSTOMER'&&<fieldset className="border rounded p-3 mb-3">
+        <legend className="h6">Booking updates</legend>
+        <label className="d-block mb-2"><input className="form-check-input me-2" name="stayEmailUpdates" type="checkbox"
+          defaultChecked={actor.stayEmailUpdates}/>Booking update emails</label>
+        <label className="d-block mb-2"><input className="form-check-input me-2" name="preArrivalReminders" type="checkbox"
+          defaultChecked={actor.preArrivalReminders}/>Optional reminder before check-in</label>
+        <p className="small text-muted mb-0">Verification codes are separate. This demo sends stay emails only to a local test inbox.</p>
+      </fieldset>}
       <button className="btn btn-tt-primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
     </form>
   </section>;

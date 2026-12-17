@@ -1,3 +1,5 @@
+import Inbox from './features/notifications/Inbox';
+import PostcardHistory from './features/postcard/PostcardHistory';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
@@ -71,6 +73,8 @@ function AppRoutes() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/saved-hotels" element={<SavedHotels />} />
+            <Route path="/inbox" element={<Inbox onOpenBooking={updateBooking} />} />
+            <Route path="/postcards" element={<PostcardHistory onChoose={updateBooking} />} />
             <Route path="/search" element={<SearchResults />} />
             <Route path="/hotels/:hotelId" element={<HotelDetails />} />
             <Route path="/booking" element={<BookingDetails onBookingChange={updateBooking} />} />
