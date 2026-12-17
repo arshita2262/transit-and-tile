@@ -4,7 +4,7 @@ import com.transitandtile.entity.BookingStatus;
 import com.transitandtile.entity.RoomType;
 import com.transitandtile.inventory.InventoryStore;
 import com.transitandtile.repository.BookingRepository;
-import java.time.LocalDate;
+import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -21,11 +21,12 @@ public class RoomInventory {
     private static final Delta EMPTY = new Delta(0,0,null);
     private final BookingRepository bookings;
     private final InventoryStore store;
+    private final Clock clock;
 
     @Autowired
-    public RoomInventory(BookingRepository bookings,InventoryStore store) { this.bookings=bookings;this.store=store; }
+    public RoomInventory(BookingRepository bookings,InventoryStore store,Clock clock) { this.bookings=bookings;this.store=store;this.clock=clock; }
     // Existing domain unit tests exercise the unchanged no-period/no-block case.
-    RoomInventory(BookingRepository bookings) { this(bookings,null); }
+    RoomInventory(BookingRepository bookings) { this(bookings,null,Clock.systemUTC()); }
 
     public int peakBookedRooms(Long roomTypeId,LocalDate start,LocalDate end) {
         return reservations(roomTypeId,start,end,0).stream().mapToInt(Night::reserved).max().orElse(0);
@@ -40,6 +41,8 @@ public class RoomInventory {
         LocalDate found=bookings.latestStayEnd(room,BookingStatus.CONFIRMED);
         LocalDate tracking=bookings.latestStayEnd(room,BookingStatus.CHECKED_IN);
         if(tracking!=null&&(found==null||tracking.isAfter(found))) found=tracking;
+        LocalDate pending=bookings.latestPendingEnd(room,LocalDateTime.ofInstant(clock.instant(),ZoneOffset.UTC));
+        if(pending!=null&&(found==null||pending.isAfter(found))) found=pending;
         LocalDate block=store.latestBlockEnd(room);
         LocalDate until=found!=null&&found.isAfter(minimum)?found:minimum;
         return block!=null&&block.isAfter(until)?block:until;
@@ -61,7 +64,8 @@ public class RoomInventory {
 
     private List<Night> reservations(long room, LocalDate from, LocalDate to,int original) {
         var stays = store == null ? bookings.findOverlappingStays(room, BookingStatus.CONFIRMED, from, to)
-                : bookings.findOccupiedNights(room, from, to, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN);
+                : bookings.findOccupiedNights(room, from, to, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN,
+                        LocalDateTime.ofInstant(clock.instant(),ZoneOffset.UTC));
         return timeline(from,to,original,stays,store==null?List.of():store.periods(room),
                 store==null?List.of():store.blocks(room,from,to).stream()
                         .map(block->new BlockedStay(block.start(),block.effectiveEnd(),block.units())).toList());

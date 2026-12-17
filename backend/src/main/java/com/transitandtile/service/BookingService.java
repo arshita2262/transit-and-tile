@@ -106,16 +106,22 @@ public class BookingService {
      */
     @Transactional
     public BookingResponse createBooking(BookingRequest request) {
-        return create(request, null, null, null);
+        return create(request, null, null, null, null);
     }
 
     /** A single attempt. A failed flush is never reused by the HTTP booking flow. */
     @Transactional
     public BookingResponse createScopedBooking(BookingRequest request, Long owner, String key, String hash) {
-        return create(request, owner, key, hash);
+        return create(request, owner, key, hash, null);
     }
 
-    private BookingResponse create(BookingRequest request, Long owner, String key, String hash) {
+    /** The sandbox has already gated the request; this keeps creation under the same category lock as normal stays. */
+    @Transactional
+    public BookingResponse createScopedBooking(BookingRequest request, Long owner, String key, String hash, java.time.Clock holdClock) {
+        return create(request, owner, key, hash, holdClock);
+    }
+
+    private BookingResponse create(BookingRequest request, Long owner, String key, String hash, java.time.Clock holdClock) {
         StayDateRules.ordered(request.getCheckIn(), request.getCheckOut());
 
         // Acquire pessimistic write lock on the room type row.
@@ -163,6 +169,12 @@ public class BookingService {
             booking = draft(roomType, request, normalizedEmail, pricePerNight, totalAmount,
                     referenceGenerator.generate(hotel.getLocation()));
             booking.setAccessMetadata(owner, key, hash);
+            if (holdClock != null) {
+                var created = holdClock.instant();
+                booking.setCreatedAt(LocalDateTime.ofInstant(created, LOCAL_ZONE));
+                booking.beginSandboxHold(LocalDateTime.ofInstant(created.plus(com.transitandtile.payment.SandboxPaymentMode.HOLD),
+                        java.time.ZoneOffset.UTC));
+            }
             booking = bookingRepository.saveAndFlush(booking);
         }
 
@@ -323,6 +335,7 @@ public class BookingService {
         if (prices != null && booking.getId() != null) {
             response.setPriceBreakdown(prices.saved(booking.getId(), (int)nights, booking.getTotalAmount()));
         }
+        response.setHoldExpiresAt(booking.getHoldExpiresAt());
         response.setLifecycle(booking.getEventVersion(), booking.getCancellationPolicyId(),
                 booking.getCancellationFee(), booking.getCancellationReason(), booking.getCancelledAt());
         return response;

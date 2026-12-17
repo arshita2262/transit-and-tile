@@ -92,12 +92,12 @@ public class OperationalReports {
                        p.name,p.location,r.room_name
                 FROM booking_status_history h JOIN booking b ON b.booking_id=h.booking_id
                 JOIN room_type r ON r.room_type_id=b.room_type_id JOIN hotel p ON p.hotel_id=r.hotel_id
-                WHERE h.event_version=0 AND h.to_status='CONFIRMED' AND h.event_at>=:since AND h.event_at<:until
+                WHERE h.to_status='CONFIRMED' AND h.event_at>=:since AND h.event_at<:until
                 AND b.room_type_id IN (:ids)
                 """,args,this::cohort);
         int legacy=jdbc.queryForObject("""
                 SELECT COUNT(*) FROM booking b LEFT JOIN booking_status_history h ON h.booking_id=b.booking_id AND h.event_version=0
-                WHERE b.room_type_id IN (:ids) AND h.event_at IS NULL AND b.created_at>=:legacyFrom AND b.created_at<:legacyTo
+                WHERE b.room_type_id IN (:ids) AND b.hold_expires_at IS NULL AND h.event_at IS NULL AND b.created_at>=:legacyFrom AND b.created_at<:legacyTo
                 """,args,Integer.class);
 
         var actual=bounded("""
@@ -170,12 +170,12 @@ public class OperationalReports {
             var reArgs=new HashMap<>(args);reArgs.put("users",bookers);
             var previous=jdbc.queryForObject("""
                     SELECT COUNT(DISTINCT b.user_id) FROM booking b JOIN booking_status_history h ON h.booking_id=b.booking_id
-                    WHERE h.event_version=0 AND h.to_status='CONFIRMED' AND h.event_at<:since AND b.user_id IN (:users)
+                    WHERE h.to_status='CONFIRMED' AND h.event_at<:since AND b.user_id IN (:users)
                     """,reArgs,Long.class);
             var unknown=jdbc.queryForObject("""
                     SELECT COUNT(DISTINCT b.user_id) FROM booking b LEFT JOIN booking_status_history h ON h.booking_id=b.booking_id
-                        AND h.event_version=0 AND h.to_status='CONFIRMED'
-                    WHERE h.event_at IS NULL AND b.created_at<:legacyFrom AND b.user_id IN (:users)
+                        AND h.to_status='CONFIRMED'
+                    WHERE b.hold_expires_at IS NULL AND h.event_at IS NULL AND b.created_at<:legacyFrom AND b.user_id IN (:users)
                     """,reArgs,Long.class);
             if(unknown==0)repeat=percent(previous,bookers.size());
         }

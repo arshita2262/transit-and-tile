@@ -95,6 +95,15 @@ public class Booking {
         }
     }
 
+    @Column(name = "hold_expires_at", updatable = false)
+    private LocalDateTime holdExpiresAt;
+    public LocalDateTime getHoldExpiresAt() { return holdExpiresAt; }
+    public void beginSandboxHold(LocalDateTime expiresAtUtc) {
+        if (id != null || holdExpiresAt != null || expiresAtUtc == null) throw new IllegalStateException("The hold already exists.");
+        status = BookingStatus.PENDING;
+        holdExpiresAt = expiresAtUtc;
+    }
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

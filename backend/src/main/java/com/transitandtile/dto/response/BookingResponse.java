@@ -15,6 +15,12 @@ public class BookingResponse {
     public com.transitandtile.pricing.PriceEngine.Breakdown getPriceBreakdown() { return priceBreakdown; }
     public void setPriceBreakdown(com.transitandtile.pricing.PriceEngine.Breakdown value) { priceBreakdown = value; }
 
+    private java.time.Instant holdExpiresAt;
+    public java.time.Instant getHoldExpiresAt() { return holdExpiresAt; }
+    public void setHoldExpiresAt(LocalDateTime timeUtc) {
+        holdExpiresAt = timeUtc == null ? null : timeUtc.toInstant(java.time.ZoneOffset.UTC);
+    }
+
     private int version;
     private long cancellationPolicyVersion = 1;
     private BigDecimal cancellationFee;

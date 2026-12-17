@@ -24,7 +24,8 @@ class DiscoveryReadStore {
                  Map<Long,List<RoomInventory.BlockedStay>> blocks) {}
     private static final int ROW_BUDGET=20_000;
     private final NamedParameterJdbcTemplate jdbc;
-    DiscoveryReadStore(NamedParameterJdbcTemplate jdbc){this.jdbc=jdbc;}
+    private final Clock clock;
+    DiscoveryReadStore(NamedParameterJdbcTemplate jdbc,Clock clock){this.jdbc=jdbc;this.clock=clock;}
 
     List<Candidate> candidates(DatedSearchService.Query q,int cap){
         var sql=new StringBuilder("""
@@ -84,11 +85,11 @@ class DiscoveryReadStore {
     }
 
     Stock stock(List<Long> rooms,LocalDate from,LocalDate until){
-        var args=Map.of("ids",rooms,"from",from,"until",until);
+        var args=Map.of("ids",rooms,"from",from,"until",until,"now",LocalDateTime.ofInstant(clock.instant(),ZoneOffset.UTC));
         Map<Long,List<StayDates>> booked=group("""
                 SELECT room_type_id,check_in,COALESCE(inventory_end,check_out)
                 FROM booking WHERE room_type_id IN (:ids)
-                AND (status IN ('CONFIRMED','CHECKED_IN') OR inventory_end IS NOT NULL)
+                AND (status IN ('CONFIRMED','CHECKED_IN') OR inventory_end IS NOT NULL OR (status='PENDING' AND hold_expires_at>:now))
                 AND check_in<:until AND COALESCE(inventory_end,check_out)>:from
                 """,args,(rs,n)->new ByRoom<>(rs.getLong(1),new StayDates(rs.getObject(2,LocalDate.class),rs.getObject(3,LocalDate.class))));
         Map<Long,List<InventoryStore.Period>> periods=group("""

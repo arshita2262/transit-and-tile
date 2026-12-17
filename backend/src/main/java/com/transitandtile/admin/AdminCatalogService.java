@@ -157,9 +157,10 @@ public class AdminCatalogService {
             Long affected=jdbc.queryForObject("""
                 SELECT COUNT(*) FROM booking b JOIN room_type r ON b.room_type_id=r.room_type_id
                 JOIN hotel h ON r.hotel_id=h.hotel_id
-                WHERE b.room_type_id=? AND (b.status='CHECKED_IN' OR (b.status='CONFIRMED' AND b.check_out>?))
+                WHERE b.room_type_id=? AND (b.status='CHECKED_IN' OR (b.status='CONFIRMED' AND b.check_out>?)
+                        OR (b.status='PENDING' AND b.hold_expires_at>?))
                 AND (b.guest_count IS NULL OR b.guest_count>?)
-                """,Long.class,id,todayForHotel(hotelId),form.guestCapacity());
+                """,Long.class,id,todayForHotel(hotelId),java.time.LocalDateTime.ofInstant(clock.instant(),java.time.ZoneOffset.UTC),form.guestCapacity());
             if(affected!=null&&affected>0) throw AdminErrors.conflict("An existing stay requires the current guest capacity.");
         }
         jdbc.update("""

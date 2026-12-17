@@ -42,15 +42,18 @@ class VerifiedBookingService {
     private final com.transitandtile.stay.TransitionService transitions;
     private final com.transitandtile.stay.StayStore stays;
     private final TransactionTemplate attempts;
+    private final com.transitandtile.payment.SandboxPaymentMode paymentMode;
     VerifiedBookingService(BookingRepository repository, BookingService core, Clock clock,
             PlatformTransactionManager manager, com.transitandtile.stay.TransitionService transitions,
-            com.transitandtile.stay.StayStore stays, com.transitandtile.pricing.QuoteService quotes) {
+            com.transitandtile.stay.StayStore stays, com.transitandtile.pricing.QuoteService quotes,
+            com.transitandtile.payment.SandboxPaymentMode paymentMode) {
         this.repository = repository;
         this.core = core;
         this.clock = clock;
         this.transitions = transitions;
         this.stays = stays;
         this.quotes = quotes;
+        this.paymentMode = paymentMode;
         attempts = new TransactionTemplate(manager);
         attempts.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         attempts.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -67,7 +70,9 @@ class VerifiedBookingService {
                 return attempts.execute(status -> {
                     var replay = repository.findByRequestKey(token).orElse(null);
                     if (replay != null) return replay(replay, body, actor);
-                    var booked = core.createScopedBooking(request, actor == null ? null : actor.id(), token, body);
+                    var booked = paymentMode.startNewHold()
+                            ? core.createScopedBooking(request, actor == null ? null : actor.id(), token, body, clock)
+                            : core.createScopedBooking(request, actor == null ? null : actor.id(), token, body);
                     return new Result(booked, true, actor == null ? guestExpiry(booked.getCreatedAt()) : null);
                 });
             } catch (DataIntegrityViolationException violation) {
@@ -116,7 +121,7 @@ class VerifiedBookingService {
 
     @Transactional(readOnly=true)
     History history(AccountService.Actor actor, String bucket, int page, int size) {
-        if (!List.of("all", "upcoming", "past", "cancelled").contains(bucket)
+        if (!List.of("all", "upcoming", "past", "cancelled", "checkout", "postcards").contains(bucket)
                 || page < 0 || page > 10_000 || size < 1 || size > 50) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid booking-history filters.");
         }
@@ -157,7 +162,7 @@ class VerifiedBookingService {
         return false;
     }
 
-    private static void authorize(Booking booking, AccountService.Actor actor, String guestReference) {
+    static void authorize(Booking booking, AccountService.Actor actor, String guestReference) {
         if (booking.getOwnerId() != null) {
             if (actor != null && booking.getOwnerId().equals(actor.id())) return;
         } else if (booking.getBookingReference().equals(guestReference)) return;
