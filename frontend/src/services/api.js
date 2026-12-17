@@ -145,4 +145,14 @@ export const cancelBooking = (reference, version, key) => change('/bookings/' + 
 export const adminRead = (path, signal) => apiFetch('/v1/admin' + path, { cache: 'no-store', signal });
 export const adminChange = (path, method, data, extraHeaders) => change('/admin' + path, method, data, extraHeaders);
 
+export const findHotels = (query,signal) => apiFetch('/v1/hotel-search?' + query,{signal,cache:'no-store'});
+export const getSavedHotels = (page,signal) => apiFetch('/v1/me/favorites?' + new URLSearchParams({page}),{signal,cache:'no-store'});
+export const getSavedFlags = (ids,signal) => apiFetch('/v1/me/favorites/status?' + new URLSearchParams(ids.map(id=>['hotelId',id])),{signal,cache:'no-store'});
+export const setSavedHotel = (id,saved) => change('/me/favorites/'+encodeURIComponent(id),saved?'PUT':'DELETE');
+export const getVerifiedReviews = (hotel,page,signal) => apiFetch('/v1/hotels/'+encodeURIComponent(hotel)+'/reviews?'+new URLSearchParams({page}),{signal,cache:'no-store'});
+const myReview = (reference) => '/me/bookings/'+encodeURIComponent(reference)+'/review';
+export const getMyReview = (reference,signal) => apiFetch('/v1'+myReview(reference),{signal,cache:'no-store'});
+export const changeMyReview = (reference,draft) => change(myReview(reference),'PUT',draft);
+export const withdrawMyReview = (reference,version) => change(myReview(reference)+'/withdraw','POST',{version});
+
 export { apiFetch };

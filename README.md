@@ -200,6 +200,7 @@ For a browser smoke check, use fictional guest details: search with future dates
 For the original design and constraints, see `DESIGN.md`. For identity and guest access, see [Phase 1](docs/phase-1-accounts.md). See [Phase 3](docs/phase-3-admin-inventory.md) for the local staff setup, inventory rules and rollout checks.
 - [Phase 4 local check and rollout notes](docs/phase-4-stay-operations.md)
 - [Phase 5 pricing, quote verification and rollout notes](docs/phase-5-pricing.md)
+- [Phase 6 discovery, saved hotels and moderation checks](docs/phase-6-discovery.md)
 
 ## Assumptions and Limitations
 

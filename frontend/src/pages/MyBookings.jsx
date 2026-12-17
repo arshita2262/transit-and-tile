@@ -1,3 +1,4 @@
+import ReviewEditor from '../features/engagement/ReviewEditor';
 import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
@@ -251,6 +252,8 @@ export default function MyBookings({ booking, onBookingChange }) {
 
               {booking.cancellationPolicy && <p className="small text-muted mb-3">{booking.cancellationPolicy}</p>}
               <Timeline events={booking.timeline} zone={booking.propertyTimeZone} />
+              {actor?.role==='CUSTOMER' && !isGuest && booking.status==='CHECKED_OUT' &&
+                <ReviewEditor key={booking.bookingReference} reference={booking.bookingReference} />}
 
               {/* Actions Footer */}
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">

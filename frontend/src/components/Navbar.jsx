@@ -40,6 +40,7 @@ export default function Navbar() {
           >
             My Bookings
           </Link>
+          {actor?.role==='CUSTOMER' && <Link to="/saved-hotels" className="tt-nav-link">Saved hotels</Link>}
           {actor ? <>
             {actor.role === 'PLATFORM_ADMIN'
               ? <Link to="/admin" className="tt-nav-link">Staff workspace</Link>

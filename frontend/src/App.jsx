@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
+import SavedHotels from './features/engagement/SavedHotels';
 import SearchResults from './pages/SearchResults';
 import HotelDetails from './pages/HotelDetails';
 import BookingDetails from './pages/BookingDetails';
@@ -69,6 +70,7 @@ function AppRoutes() {
         <main className="flex-grow-1">
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/saved-hotels" element={<SavedHotels />} />
             <Route path="/search" element={<SearchResults />} />
             <Route path="/hotels/:hotelId" element={<HotelDetails />} />
             <Route path="/booking" element={<BookingDetails onBookingChange={updateBooking} />} />

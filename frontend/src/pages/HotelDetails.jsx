@@ -1,3 +1,7 @@
+import VerifiedReviews from '../features/engagement/VerifiedReviews';
+import SaveHotelButton from '../features/engagement/SaveHotelButton';
+import useSavedFlags from '../features/engagement/useSavedFlags';
+import { useSession } from '../features/account/SessionContext';
 import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
@@ -8,6 +12,8 @@ import { getTodayString, getDefaultCheckOutString, formatCurrency, formatCancell
 
 export default function HotelDetails() {
   const { hotelId } = useParams();
+  const {actor}=useSession();
+  const favorite=useSavedFlags(actor,hotelId&&/^\d+$/.test(hotelId)?[Number(hotelId)]:[]);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -138,10 +144,8 @@ export default function HotelDetails() {
             <p className="text-muted mb-0">📍 {hotel.location}</p>
           </div>
           <div className="d-flex align-items-center gap-2">
-            <div className="tt-rating-pill fs-6 px-3 py-2">
-              ★ {hotel.rating == null ? 'Not rated' : `${Number(hotel.rating).toFixed(1)} / 5.0`}
-            </div>
-            <span className="text-muted small">Demo rating</span>
+            <SaveHotelButton user={actor} id={hotel.id} hotelName={hotel.name} saved={favorite.flags?.has(hotel.id)} onChange={favorite.update} />
+            {favorite.error&&<p className="small text-muted">{favorite.error}</p>}
           </div>
         </div>
 
@@ -254,6 +258,8 @@ export default function HotelDetails() {
                 </div>
               </div>
             )}
+
+            <VerifiedReviews key={hotel.id} hotelId={hotel.id}/>
 
             {/* Hotel Policies */}
             <div className="card p-4 border bg-white rounded shadow-sm mb-4">
