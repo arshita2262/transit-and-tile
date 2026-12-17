@@ -7,7 +7,6 @@ import java.time.LocalDateTime;
 
 /**
  * JPA entity representing the BOOKING domain table.
- * Stored status is CONFIRMED or CANCELLED.
  * Includes price_per_night_at_booking for historical price preservation.
  */
 @Entity
@@ -54,6 +53,47 @@ public class Booking {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private BookingStatus status;
+
+    @Column(name = "cancellation_policy_id", nullable = false, updatable = false)
+    private long cancellationPolicyId = 1;
+    @Column(name = "event_version", nullable = false)
+    private int eventVersion;
+    @Column(name = "inventory_end")
+    private LocalDate inventoryEnd;
+    @Column(name = "arrived_at")
+    private LocalDateTime arrivedAt;
+    @Column(name = "departed_at")
+    private LocalDateTime departedAt;
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+    @Column(name = "cancellation_reason", length = 40)
+    private String cancellationReason;
+    @Column(name = "cancellation_fee", precision = 10, scale = 2)
+    private BigDecimal cancellationFee;
+
+    public long getCancellationPolicyId() { return cancellationPolicyId; }
+    public void freezeCancellationPolicy(long id) { this.cancellationPolicyId = id; }
+    public int getEventVersion() { return eventVersion; }
+    public LocalDate getInventoryEnd() { return inventoryEnd; }
+    public LocalDateTime getArrivedAt() { return arrivedAt; }
+    public LocalDateTime getDepartedAt() { return departedAt; }
+    public LocalDateTime getCancelledAt() { return cancelledAt; }
+    public String getCancellationReason() { return cancellationReason; }
+    public BigDecimal getCancellationFee() { return cancellationFee; }
+
+    /** The transition service calls this only while holding the category and booking write locks. */
+    public void recordTransition(BookingStatus next, LocalDateTime nowUtc, LocalDate releaseFrom, String cancellationSource) {
+        eventVersion++;
+        status = next;
+        inventoryEnd = releaseFrom;
+        if (next == BookingStatus.CHECKED_IN) arrivedAt = nowUtc;
+        if (next == BookingStatus.CHECKED_OUT) departedAt = nowUtc;
+        if (next == BookingStatus.CANCELLED) {
+            cancelledAt = nowUtc;
+            cancellationReason = cancellationSource;
+            cancellationFee = BigDecimal.ZERO;
+        }
+    }
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;

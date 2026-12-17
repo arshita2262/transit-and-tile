@@ -15,6 +15,12 @@ import java.util.List;
 })
 public class RoomType {
 
+    @Column(name = "cancellation_policy_id", nullable = false)
+    private long cancellationPolicyId = 1;
+
+    public long getCancellationPolicyId() { return cancellationPolicyId; }
+    public void setCancellationPolicyId(long id) { this.cancellationPolicyId = id; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "room_type_id")
