@@ -12,6 +12,7 @@ import SessionProvider from './features/account/SessionProvider';
 import { useSession } from './features/account/SessionContext';
 import { Profile, SignIn } from './features/account/AccountPage';
 import { getBooking } from './services/api';
+import AdminLayout from './features/admin/AdminLayout';
 
 export default function App() {
   return <BrowserRouter><SessionProvider><SessionRoutes /></SessionProvider></BrowserRouter>;
@@ -58,6 +59,7 @@ function AppRoutes() {
             <Route path="/login" element={<SignIn key="login" />} />
             <Route path="/register" element={<SignIn key="register" register />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/admin/*" element={<AdminLayout />} />
             {/* Fallback route */}
             <Route path="*" element={<Home />} />
           </Routes>

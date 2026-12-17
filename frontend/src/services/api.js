@@ -15,7 +15,7 @@ const API_BASE = '/api';
  */
 async function apiFetch(path, options = {}) {
   const url = `${API_BASE}${path}`;
-  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  const headers = { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers };
 
   const response = await fetch(url, { ...options, headers });
 
@@ -112,7 +112,7 @@ async function change(path, method, data, headers = {}) {
   try {
     return await apiFetch('/v1' + path, {
       method, headers: { ...headers, 'X-CSRF-TOKEN': csrf },
-      body: data === undefined ? undefined : JSON.stringify(data),
+      body: data === undefined || data instanceof FormData ? data : JSON.stringify(data),
     });
   } catch (error) {
     if (error.status === 403 || error.status === 401) {
@@ -140,5 +140,8 @@ export const getBooking = (reference) => apiFetch('/v1/bookings/' + encodeURICom
 export const issueChallenge = (data) => change('/guest/challenges', 'POST', data);
 export const proveChallenge = (challengeId, code) => change('/guest/verify', 'POST', { challengeId, code });
 export const cancelBooking = (reference) => change('/bookings/' + encodeURIComponent(reference) + '/cancel', 'POST');
+
+export const adminRead = (path, signal) => apiFetch('/v1/admin' + path, { cache: 'no-store', signal });
+export const adminChange = (path, method, data) => change('/admin' + path, method, data);
 
 export { apiFetch };

@@ -41,7 +41,9 @@ export default function Navbar() {
             My Bookings
           </Link>
           {actor ? <>
-            <Link to="/profile" className="tt-nav-link">Profile</Link>
+            {actor.role === 'PLATFORM_ADMIN'
+              ? <Link to="/admin" className="tt-nav-link">Staff workspace</Link>
+              : <Link to="/profile" className="tt-nav-link">Profile</Link>}
             <button type="button" className="btn btn-sm btn-link" onClick={logout} disabled={leaving}>Sign out</button>
           </> : <Link to="/login" className="tt-nav-link">Sign in</Link>}
           {error && <span className="small text-danger" role="alert">{error}</span>}

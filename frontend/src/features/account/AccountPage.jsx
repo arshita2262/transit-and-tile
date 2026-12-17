@@ -8,7 +8,7 @@ export function SignIn({ register = false }) {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (actor) return <Navigate to="/my-bookings" replace />;
+  if (actor) return <Navigate to={actor.role === 'PLATFORM_ADMIN' ? '/admin' : '/my-bookings'} replace />;
   async function submit(event) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
@@ -16,8 +16,8 @@ export function SignIn({ register = false }) {
     setError('');
     try {
       if (register) await registerAccount(data);
-      await signIn({ email: data.email, password: data.password });
-      navigate('/my-bookings', { replace: true });
+      const signedIn = await signIn({ email: data.email, password: data.password });
+      navigate(signedIn?.role === 'PLATFORM_ADMIN' ? '/admin' : '/my-bookings', { replace: true });
     } catch (failure) {
       setError(failure.fieldErrors?.join(' ') || failure.message);
     } finally {

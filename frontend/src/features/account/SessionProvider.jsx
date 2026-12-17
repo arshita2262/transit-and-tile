@@ -50,6 +50,7 @@ export default function SessionProvider({ children }) {
     const next = await bootstrapSession();
     reconcile(next);
     channel.current?.postMessage('refresh');
+    return next.actor;
   }
   async function signOut() {
     await logoutAccount();
