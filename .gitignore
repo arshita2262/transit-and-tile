@@ -31,7 +31,7 @@ logs/
 .env
 .env.local
 .env.*.local
-backend/src/main/resources/application-local.properties
+backend/src/main/resources/application-secret-local.properties
 backend/src/main/resources/application-secret.properties
 
 # --- OS files ---
