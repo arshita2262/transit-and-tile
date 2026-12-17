@@ -110,6 +110,8 @@ class PhaseOneController {
     ResponseEntity<byte[]> confirmation(@PathVariable String reference,HttpServletRequest request){
         throttle.use("document:network:"+request.getRemoteAddr(),18,60);
         var stay=bookings.read(reference(reference),authorizedActor(request),session.currentGuestReference(request));
+        if(java.util.Set.of("PENDING","EXPIRED").contains(stay.getStatus()))throw new ResponseStatusException(
+                HttpStatus.CONFLICT,"A confirmation document is available only after the stay is confirmed.");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=stay-confirmation.pdf")
                 .contentType(MediaType.APPLICATION_PDF).body(documents.render(stay));
@@ -163,7 +165,7 @@ class PhaseOneController {
         return actor;
     }
 
-    private static String reference(String value) {
+    static String reference(String value) {
         if (!value.matches("[A-Za-z0-9-]{1,30}"))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid booking reference format.");
         return value.toUpperCase(Locale.ROOT);

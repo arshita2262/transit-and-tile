@@ -48,12 +48,15 @@ class AccessSecurity {
                 .authorizeHttpRequests(routes -> routes
                         .requestMatchers("/api/bookings", "/api/bookings/**").denyAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/hotels", "/api/hotels/**", "/api/v1/hotels/**", "/api/v1/hotel-search", "/api/v1/rooms/**", "/api/v1/catalog-media/**", "/api/v1/session").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/hotels", "/api/hotels/**", "/api/v1/hotels/**", "/api/v1/hotel-search", "/api/v1/rooms/**", "/api/v1/catalog-media/**", "/api/v1/session", "/api/v1/sandbox-payments/mode").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/logout", "/api/v1/guest/challenges", "/api/v1/guest/verify",
                                 "/api/v1/bookings", "/api/v1/quotes").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings/*", "/api/v1/bookings/*/confirmation-document").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/bookings/*/cancel").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings/*", "/api/v1/bookings/*/confirmation-document",
+                                "/api/v1/bookings/*/sandbox-payment", "/api/v1/bookings/*/sandbox-invoice").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/bookings/*/cancel", "/api/v1/bookings/*/sandbox-payment/order",
+                                "/api/v1/bookings/*/sandbox-payment/verify", "/api/v1/bookings/*/sandbox-payment/release",
+                                "/api/v1/bookings/*/sandbox-payment/simulate").permitAll()
                         .requestMatchers("/api/v1/me", "/api/v1/me/**").hasRole("CUSTOMER")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
