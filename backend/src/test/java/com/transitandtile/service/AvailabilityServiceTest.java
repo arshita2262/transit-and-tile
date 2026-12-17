@@ -53,7 +53,7 @@ class AvailabilityServiceTest {
     @BeforeEach
     void setUp() {
         availabilityService = new AvailabilityService(hotelRepository, roomTypeRepository,
-                new RoomInventory(bookingRepository));
+                new RoomInventory(bookingRepository), new StayDateRules(java.time.Clock.systemUTC()));
         testHotel = new Hotel(
                 "The Grand Heritage Haveli",
                 "Jaipur, Rajasthan",
@@ -188,6 +188,8 @@ class AvailabilityServiceTest {
     @DisplayName("7. Invalid date range: checkIn in past, checkOut <= checkIn, or nulls throw InvalidDateRangeException")
     void shouldThrowExceptionForInvalidDateRanges() {
         LocalDate today = LocalDate.now(AvailabilityService.LOCAL_ZONE);
+
+        when(hotelRepository.findById(1L)).thenReturn(Optional.of(testHotel));
 
         // Past checkIn
         assertThrows(InvalidDateRangeException.class, () ->

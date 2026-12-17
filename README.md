@@ -18,7 +18,7 @@ A full-stack hotel booking application built with Java, Spring Boot, MySQL, Reac
 
 - Search hotels by destination and travel dates.
 - View hotel details, amenities, room information, and pricing.
-- Check room availability for selected dates.
+- Compare room categories for the same selected dates and group size, with room stock checked independently.
 - Create bookings with customer details.
 - Generate a unique booking reference for each reservation.
 - Calculate booking prices on the backend.
@@ -86,7 +86,7 @@ CREATE DATABASE transit_and_tile_phase1_preview
 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-2. On startup Flyway applies the exact original schema (V1) and additive accounts/guest-access changes (V2). Only the opt-in loopback `local` profile loads the five demo hotels. Each still has one room category.
+2. On startup Flyway applies the original schema (V1), accounts and guest access (V2), and the catalogue and booking-agreement migrations (V3 and V3.1). Only the opt-in loopback `local` profile loads the five demo hotels. Jaipur and Goa include a second room category. See [Phase 2 room categories](docs/phase-2-room-categories.md) for the V3 catalogue migration and comparison workflow.
 3. **Do not point the new app at your existing booking schema before making and verifying a backup.** Automatic baselining is disabled. For a populated database, follow [the Phase 1 migration procedure](docs/phase-1-accounts.md), first on a copy.
 
 ## Environment Variables
@@ -201,7 +201,7 @@ For the original design and constraints, see `DESIGN.md`. For the current Phase 
 ## Assumptions and Limitations
 
 - The application uses fictional sample hotel data for demonstration.
-- Each hotel currently has one room category.
+- One room from one category is booked at a time. Physical room assignment and multi-room checkout are not implemented.
 - Local customer authentication is available. Payments, public deployment, and administrative operations are not part of Phase 1.
 - Historical guest stays remain guests; an account cannot claim them by contact match. Mailbox verification applies to guest stay recovery, not account registration.
 - The application is a demonstration project and is not configured as a production hotel reservation platform.
@@ -211,7 +211,7 @@ For the original design and constraints, see `DESIGN.md`. For the current Phase 
 
 - Rehearse migration, recoverability and stronger authentication before a public release.
 - Integrate a secure payment gateway.
-- Support multiple room categories and room-level inventory.
+- Add administrative inventory and maintenance management. Consider physical room assignment separately.
 - Add hotel and booking administration features.
 - Integrate a live weather API.
 - Add email notifications for booking confirmation and cancellation.

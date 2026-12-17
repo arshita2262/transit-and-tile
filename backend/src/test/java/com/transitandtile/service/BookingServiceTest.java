@@ -58,7 +58,7 @@ class BookingServiceTest {
     void setUp() {
         bookingService = new BookingService(roomTypeRepository, bookingRepository, referenceGenerator,
                 new RoomInventory(bookingRepository),
-                new CancellationPolicy(Clock.fixed(Instant.parse("2000-01-01T00:00:00Z"), ZoneOffset.UTC)));
+                new CancellationPolicy(Clock.fixed(Instant.parse("2000-01-01T00:00:00Z"), ZoneOffset.UTC)), new StayDateRules(Clock.systemUTC()));
 
         hotel = new Hotel("Test Hotel", "Candolim, Goa", "A beautiful hotel",
                 java.util.List.of("Pool", "Wi-Fi"), new BigDecimal("4.5"),
@@ -198,6 +198,8 @@ class BookingServiceTest {
 
         BookingRequest request = new BookingRequest(1L, "Test Guest",
                 "test@example.com", "+919876543210", pastCheckIn, checkOut);
+
+        when(roomTypeRepository.findByIdWithLock(1L)).thenReturn(Optional.of(roomType));
 
         assertThatThrownBy(() -> bookingService.createBooking(request))
                 .isInstanceOf(InvalidDateRangeException.class)

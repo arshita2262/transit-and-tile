@@ -25,7 +25,7 @@ class PhaseOneMigrationTest {
                                  check_out, price_per_night_at_booking, total_amount, status)
             VALUES (1,'TT-JAI-6555','Legacy fixture','legacy@example.test','9876500000',?,?,6500,13000,'CONFIRMED')
             """, LocalDate.now().plusDays(10), LocalDate.now().plusDays(12));
-        var flyway = Flyway.configure().dataSource(ds).baselineVersion("1").baselineOnMigrate(false).load();
+        var flyway = Flyway.configure().dataSource(ds).target("2").baselineVersion("1").baselineOnMigrate(false).load();
         flyway.baseline(); // The fixture was just built from the exact audited legacy DDL above.
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM room_type", Integer.class)).isEqualTo(5);
@@ -35,5 +35,32 @@ class PhaseOneMigrationTest {
         assertThat(jdbc.queryForObject("SELECT status FROM booking WHERE booking_reference='TT-JAI-6555'", String.class))
                 .isEqualTo("CONFIRMED");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
+
+        // Exercise Phase 2 against the already-populated V2 fixture, not against a fresh substitute.
+        var newer = Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        assertThat(newer.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT guest_count FROM booking WHERE booking_reference='TT-JAI-6555'", Integer.class)).isNull();
+        String json = jdbc.queryForObject("SELECT booked_terms FROM booking WHERE booking_reference='TT-JAI-6555'", String.class);
+        var terms = new com.transitandtile.entity.BookedTermsConverter().convertToEntityAttribute(json);
+        assertThat(terms.reconstructed()).isTrue();
+        assertThat(terms.hotelName()).isEqualTo("The Grand Heritage Haveli");
+        assertThat(terms.roomName()).isEqualTo("Royal Deluxe Haveli Room");
+        assertThat(jdbc.queryForObject("SELECT total_amount FROM booking WHERE booking_reference='TT-JAI-6555'", BigDecimal.class))
+                .isEqualByComparingTo("13000");
+        assertThat(jdbc.queryForObject("SELECT room_type_id FROM booking WHERE booking_reference='TT-JAI-6555'", Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM catalog_asset WHERE hotel_id=1", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.update("""
+            INSERT INTO room_type(hotel_id,room_name,description,price_per_night,capacity,total_rooms)
+            VALUES (1,'Migrated Family Room','Isolated fixture',7500,4,2)
+            """)).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("""
+            INSERT INTO room_type(hotel_id,room_name,description,price_per_night,capacity,total_rooms)
+            VALUES (1,'Migrated Family Room','Duplicate fixture',7500,4,2)
+            """)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("""
+            INSERT INTO room_type(hotel_id,room_name,description,price_per_night,capacity,total_rooms)
+            VALUES (999999,'Orphan room','Rejected fixture',7500,4,2)
+            """)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(newer.migrate().migrationsExecuted).isZero();
     }
 }
