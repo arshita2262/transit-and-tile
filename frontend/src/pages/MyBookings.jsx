@@ -1,70 +1,116 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { lookupBooking, cancelBooking } from '../services/api';
+import GuestVerification from '../features/booking/GuestVerification';
+import { useSession } from '../features/account/SessionContext';
+import { getBooking, getMyBookings, cancelBooking } from '../services/api';
 import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
+
+function History({ activeReference, onChoose, revision }) {
+  const [bucket, setBucket] = useState('upcoming');
+  const [page, setPage] = useState(0);
+  const [results, setResults] = useState(null);
+  const [historyError, setHistoryError] = useState('');
+  useEffect(() => {
+    let current = true;
+    getMyBookings(bucket, page).then((response) => {
+      if (current) { setResults({ response, bucket, page, revision }); setHistoryError(''); }
+    }).catch((error) => {
+      if (current) setHistoryError(error.message);
+    });
+    return () => { current = false; };
+  }, [bucket, page, revision]);
+  const data = results?.bucket === bucket && results.page === page && results.revision === revision ? results.response : null;
+  return <section className="card p-3 p-md-4 mb-4" aria-label="Booking history">
+    <h2 className="h5">Your trips</h2>
+    <div className="d-flex flex-wrap gap-2 mb-3">
+      {[['upcoming', 'Upcoming and current'], ['past', 'Past stays'], ['cancelled', 'Cancelled'], ['all', 'All trips']].map(([value, label]) => (
+        <button key={value} className={`btn btn-sm ${bucket === value ? 'btn-tt-primary' : 'btn-tt-outline'}`}
+          type="button" aria-pressed={bucket === value} onClick={() => { setBucket(value); setPage(0); setHistoryError(''); }}>
+          {label}
+        </button>
+      ))}
+    </div>
+    {historyError ? <p role="alert" className="text-danger mb-0">{historyError}</p> : !data ? <p role="status">Loading trips…</p> :
+      data.items.length === 0 ? <p className="text-muted mb-0">No reservations in this view.</p> : (
+      <ul className="list-group list-group-flush">
+        {data.items.map((trip) => <li className="list-group-item px-0 d-flex flex-wrap gap-2 justify-content-between" key={trip.bookingReference}>
+          <div><strong>{trip.hotelName}</strong><br />
+            <span className="small text-muted">{formatDateDisplay(trip.checkIn)} to {formatDateDisplay(trip.checkOut)} · {trip.status}</span>
+          </div>
+          <button type="button" className="btn btn-sm btn-tt-outline" onClick={() => onChoose(trip.bookingReference)}
+            aria-pressed={activeReference === trip.bookingReference}>View reservation</button>
+        </li>)}
+      </ul>
+    )}
+    {data?.totalPages > 1 && <div className="d-flex gap-2 align-items-center">
+      <button className="btn btn-link" disabled={page === 0} onClick={() => setPage(page-1)}>Previous</button>
+      <span className="small">Page {page+1} of {data.totalPages}</span>
+      <button className="btn btn-link" disabled={page+1 >= data.totalPages} onClick={() => setPage(page+1)}>Next</button>
+    </div>}
+  </section>;
+}
 
 export default function MyBookings({ booking, onBookingChange }) {
   const location = useLocation();
+  const { actor, guestReference, noteGuest, ready, error: sessionError } = useSession();
   const [showLookup, setShowLookup] = useState(location.state?.openLookup === true);
-  const [bookingReference, setBookingReference] = useState('');
-  const [email, setEmail] = useState('');
+  const [showProof, setShowProof] = useState(false);
+  const [cancelProof, setCancelProof] = useState(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [loading, setLoading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState('');
   const [cancelSuccessMsg, setCancelSuccessMsg] = useState('');
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const isGuest = !!booking && ((!actor) || booking.bookingReference === guestReference);
 
-  const handleLookupSubmit = async (e) => {
-    e.preventDefault();
-    if (loading || cancelling) return;
+  async function choose(reference) {
+    setLoading(true);
     setError('');
     setCancelSuccessMsg('');
-
-    if (!bookingReference.trim() || !email.trim()) {
-      setError('Both booking reference and email address are required.');
-      return;
-    }
-
+    setShowProof(false);
+    setCancelProof(null);
     try {
-      setLoading(true);
-      const data = await lookupBooking(bookingReference.trim(), email.trim());
-      onBookingChange(data);
-      setEmail('');
-      setBookingReference('');
-      setShowLookup(false);
-    } catch (err) {
-      if (err.status === 404) {
-        setError('No reservation found matching this booking reference and email combination.');
-      } else {
-        setError(err.message || 'Unable to retrieve booking details. Please try again.');
-      }
+      onBookingChange(await getBooking(reference));
+    } catch (failure) {
+      setError(failure.message);
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  function verified(result) {
+    const reference = result.booking.bookingReference;
+    noteGuest(reference);
+    onBookingChange(result.booking);
+    setShowLookup(false);
+    setShowProof(false);
+    setError('');
+    if (result.cancelVerified) {
+      setCancelProof(reference);
+      setShowCancelModal(true);
+    }
+  }
 
   const handleCancelBooking = async () => {
     if (!booking?.cancellable || loading || cancelling) return;
+    setCancelling(true);
+    setError('');
     try {
-      setCancelling(true);
-      setError('');
-      const updated = await cancelBooking(booking.bookingReference, booking.email);
-      onBookingChange((current) => current?.bookingReference === booking.bookingReference ? updated : current);
-      setShowCancelModal(false);
-      setCancelSuccessMsg('Your booking has been successfully cancelled. The room inventory has been released.');
-    } catch (err) {
-      setError(err.message || 'Unable to cancel booking.');
-      if (err.code === 'CANCELLATION_WINDOW_CLOSED') {
-        onBookingChange((current) => current?.bookingReference === booking.bookingReference
-          ? { ...current, cancellable: false }
-          : current);
-      } else if (err.code === 'BOOKING_STATE_CONFLICT') {
-        onBookingChange((current) => current?.bookingReference === booking.bookingReference
-          ? { ...current, status: 'CANCELLED', cancellable: false }
-          : current);
+      const updated = await cancelBooking(booking.bookingReference);
+      onBookingChange(updated);
+      setCancelProof(null);
+      setHistoryVersion((n) => n+1);
+      setCancelSuccessMsg('Your booking was cancelled and the room is available to reserve again.');
+    } catch (failure) {
+      setError(failure.message);
+      if (failure.status === 403 && isGuest) {
+        setCancelProof(null);
+        setShowProof(true);
       }
-      setShowCancelModal(false);
+      if (failure.code === 'CANCELLATION_WINDOW_CLOSED') onBookingChange({ ...booking, cancellable: false });
     } finally {
+      setShowCancelModal(false);
       setCancelling(false);
     }
   };
@@ -77,7 +123,7 @@ export default function MyBookings({ booking, onBookingChange }) {
           <p className="text-muted small">
             {booking
               ? 'See your reservation details, postcard, and cancellation options.'
-              : 'Find an earlier reservation with its booking reference and email.'}
+              : 'Sign in to see your trips, or verify a guest booking.'}
           </p>
         </div>
 
@@ -93,65 +139,15 @@ export default function MyBookings({ booking, onBookingChange }) {
             {showLookup ? 'Hide booking lookup' : 'Find a booking'}
           </button>
         </div>
-        {/* Lookup Form */}
-        {showLookup && (
-          <div id="booking-lookup" className="card p-4 border bg-white rounded shadow-sm mb-4">
-            <form onSubmit={handleLookupSubmit}>
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label htmlFor="lookupRef" className="form-label fw-semibold small text-muted">
-                    Booking Reference Code
-                  </label>
-                  <input
-                    id="lookupRef"
-                    type="text"
-                    className="form-control font-monospace text-uppercase"
-                    placeholder="e.g. TT-GOA-4891"
-                    autoComplete="off"
-                    value={bookingReference}
-                    onChange={(e) => setBookingReference(e.target.value)}
-                    maxLength={30}
-                    required
-                  />
-                </div>
-
-                <div className="col-md-6">
-                  <label htmlFor="lookupEmailInput" className="form-label fw-semibold small text-muted">
-                    Booking Email Address
-                  </label>
-                  <input
-                    id="lookupEmailInput"
-                    type="email"
-                    className="form-control"
-                    placeholder="name@example.com"
-                    autoComplete="off"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    maxLength={254}
-                    required
-                  />
-                </div>
-
-                <div className="col-12 mt-3">
-                  <button
-                    type="submit"
-                    className="btn btn-tt-primary w-100 py-2"
-                    disabled={loading || cancelling}
-                  >
-                    {loading ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                        Finding booking…
-                      </>
-                    ) : (
-                      'Search for booking'
-                    )}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        )}
+        {sessionError && <p className="alert alert-warning" role="alert">{sessionError} Reload to try again.</p>}
+        {actor && <History key={actor.id} activeReference={booking?.bookingReference} revision={historyVersion} onChoose={choose} />}
+        {loading && <p className="text-muted" role="status">Opening reservation…</p>}
+        {showLookup && <div id="booking-lookup"><GuestVerification onVerified={verified} /></div>}
+        {ready && !actor && !booking && !showLookup && <p className="small text-center">
+          <Link to="/login">Sign in to see your reservations</Link>
+        </p>}
+        {showProof && booking && <GuestVerification key={booking.bookingReference} purpose="CANCEL"
+          initialReference={booking.bookingReference} initialEmail={booking.email} onVerified={verified} />}
 
         {/* Error Notification */}
         {error && (
@@ -177,10 +173,10 @@ export default function MyBookings({ booking, onBookingChange }) {
         {booking && (
           <div className="card border bg-white rounded shadow-sm overflow-hidden mb-4">
             {/* Card Header with Status */}
-            <div className="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <div className="card-header bg-white py-3 border-bottom d-flex flex-wrap gap-2 justify-content-between align-items-center">
               <div>
                 <span className="text-muted small d-block">Booking Reference</span>
-                <span className="h5 fw-bold font-monospace text-primary mb-0">
+                <span className="fw-bold font-monospace text-primary mb-0" style={{ overflowWrap: 'anywhere' }}>
                   {booking.bookingReference}
                 </span>
               </div>
@@ -263,7 +259,10 @@ export default function MyBookings({ booking, onBookingChange }) {
                   <button
                     type="button"
                     className="btn btn-outline-danger btn-sm"
-                    onClick={() => setShowCancelModal(true)}
+                    onClick={() => {
+                      if (isGuest && cancelProof !== booking.bookingReference) setShowProof((open) => !open);
+                      else setShowCancelModal(true);
+                    }}
                     disabled={loading || cancelling}
                   >
                     Cancel This Booking
@@ -285,15 +284,19 @@ export default function MyBookings({ booking, onBookingChange }) {
           <div
             className="modal fade show d-block"
             tabIndex="-1"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-heading"
+            onKeyDown={(event) => { if (event.key === 'Escape' && !cancelling) setShowCancelModal(false); }}
             style={{ backgroundColor: 'rgba(15, 23, 42, 0.5)' }}
           >
             <div className="modal-dialog modal-dialog-centered">
               <div className="modal-content border-0 shadow-lg">
                 <div className="modal-header bg-danger text-white">
-                  <h5 className="modal-title h6 fw-bold">Confirm Booking Cancellation</h5>
+                  <h5 className="modal-title h6 fw-bold" id="cancel-heading">Confirm Booking Cancellation</h5>
                   <button
                     type="button"
-                    className="btn-close btn-close-white"
+                    className="btn-close btn-close-white" aria-label="Close cancellation dialog"
                     onClick={() => setShowCancelModal(false)}
                     disabled={cancelling}
                   ></button>

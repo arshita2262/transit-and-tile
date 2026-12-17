@@ -15,6 +15,7 @@ export default function SearchResults() {
 
   const [hotels, setHotels] = useState([]);
   const [availabilities, setAvailabilities] = useState({});
+  const [retryChecks, setRetryChecks] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -47,8 +48,7 @@ export default function SearchResults() {
               const res = await checkAvailability(h.id, checkInParam, checkOutParam);
               availMap[h.id] = res;
             } catch {
-              // If availability check fails, mark fallback
-              availMap[h.id] = { available: true, availableRooms: '?' };
+              availMap[h.id] = { unknown: true };
             }
           })
         );
@@ -67,7 +67,7 @@ export default function SearchResults() {
 
     fetchResults();
     return () => { isMounted = false; };
-  }, [locationParam, checkInParam, checkOutParam]);
+  }, [locationParam, checkInParam, checkOutParam, retryChecks]);
 
   // Extract all distinct amenities from loaded hotels for the filter checklist
   const allAmenities = useMemo(() => {
@@ -110,7 +110,7 @@ export default function SearchResults() {
     if (availableOnly) {
       list = list.filter((h) => {
         const avail = availabilities[h.id];
-        return avail ? avail.available : true;
+        return avail?.available === true;
       });
     }
 
@@ -293,6 +293,12 @@ export default function SearchResults() {
 
           {/* Hotel Cards List */}
           <main className="col-lg-9 col-md-8">
+            {!loading && Object.values(availabilities).some((property) => property.unknown) && (
+              <div className="alert alert-warning small" role="status">
+                Couldn’t check availability for some stays. They are excluded from “Available only”.
+                <button type="button" className="btn btn-sm btn-link ms-1" onClick={() => setRetryChecks((n) => n + 1)}>Retry checks</button>
+              </div>
+            )}
             {loading ? (
               <div className="text-center py-5 bg-white rounded border">
                 <div className="spinner-border text-primary" role="status">
@@ -341,6 +347,7 @@ export default function SearchResults() {
                     checkIn={checkInParam}
                     checkOut={checkOutParam}
                     availability={availabilities[hotel.id]}
+                    onRetryAvailability={() => setRetryChecks((n) => n + 1)}
                   />
                 ))}
               </div>

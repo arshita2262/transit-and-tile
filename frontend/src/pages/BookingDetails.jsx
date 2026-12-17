@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { createBooking } from '../services/api';
+import { useSession } from '../features/account/SessionContext';
 import { formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 
 export default function BookingDetails({ onBookingChange }) {
@@ -9,6 +10,8 @@ export default function BookingDetails({ onBookingChange }) {
 
   // Booking selection context from HotelDetails
   const bookingState = location.state || {};
+  const { actor, noteGuest, ready } = useSession();
+  const intent = useRef(null);
 
   const {
     hotelId,
@@ -25,9 +28,9 @@ export default function BookingDetails({ onBookingChange }) {
   } = bookingState;
 
   // Form State
-  const [customerName, setCustomerName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [customerName, setCustomerName] = useState(actor?.name || '');
+  const [email, setEmail] = useState(actor?.email || '');
+  const [phone, setPhone] = useState(actor?.phone || '');
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -92,8 +95,16 @@ export default function BookingDetails({ onBookingChange }) {
         checkOut,
       };
 
-      // Backend call - authoritative price and lock applied in transaction
-      const response = await createBooking(payload);
+      // The server owns booking prices and inventory; the same unchanged intent can be retried.
+      const signature = JSON.stringify(payload);
+      if (!intent.current || intent.current.signature !== signature) {
+        intent.current = {
+          signature,
+          key: intent.current ? crypto.randomUUID() : (bookingState.bookingIntent || crypto.randomUUID()),
+        };
+      }
+      const response = await createBooking(payload, intent.current.key);
+      if (!actor) noteGuest(response.bookingReference);
 
       // Share the confirmed booking in memory so both screens can open it directly.
       onBookingChange(response);
@@ -230,7 +241,7 @@ export default function BookingDetails({ onBookingChange }) {
                 <button
                   type="submit"
                   className="btn btn-tt-primary w-100 py-3 fw-bold fs-6"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !ready}
                 >
                   {isSubmitting ? (
                     <>

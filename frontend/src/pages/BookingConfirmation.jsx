@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getDestinationDetails } from '../utils/destinationData';
+import { useSession } from '../features/account/SessionContext';
 import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 
 export default function BookingConfirmation({ booking }) {
+  const { actor } = useSession();
   const [isFlipped, setIsFlipped] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const isCancelled = booking?.status === 'CANCELLED';
@@ -245,7 +247,7 @@ export default function BookingConfirmation({ booking }) {
       ctx.fillText('BOOKING REFERENCE', rX + 14, refBoxY + 20);
       ctx.fillStyle = accent;
       ctx.font = 'bold 26px monospace';
-      ctx.fillText(booking.bookingReference || '', rX + 14, refBoxY + 54);
+      ctx.fillText(booking.bookingReference || '', rX + 14, refBoxY + 54, rW - 28);
 
       // Date & pricing rows
       const priceY = refBoxY + 90;
@@ -306,10 +308,12 @@ export default function BookingConfirmation({ booking }) {
           <div className="fs-1 mb-2" aria-hidden="true">📮</div>
           <h1 className="h4 fw-bold mb-2">Find your postcard</h1>
           <p className="text-muted small mb-4">
-            No booking is open in this session. Find it using your booking reference and email.
+            {actor
+              ? 'No booking is open here. Choose one from My Bookings.'
+              : 'No booking is open here. To find a guest booking, verify a code sent to the booking email.'}
           </p>
-          <Link to="/my-bookings" state={{ openLookup: true }} className="btn btn-tt-primary">
-            Find a booking
+          <Link to="/my-bookings" state={{ openLookup: !actor }} className="btn btn-tt-primary">
+            {actor ? 'Open My Bookings' : 'Find a booking'}
           </Link>
         </div>
       </div>
@@ -429,7 +433,7 @@ export default function BookingConfirmation({ booking }) {
                         <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '0.3rem' }}>
                           Booking Reference
                         </div>
-                        <div className="font-monospace fw-bold" style={{ fontSize: '1.55rem', color: destination.colorAccent, letterSpacing: '1px' }}>
+                        <div className="font-monospace fw-bold" style={{ fontSize: 'clamp(0.9rem, 2.4vw, 1.3rem)', color: destination.colorAccent, overflowWrap: 'anywhere' }}>
                           {booking.bookingReference}
                         </div>
                       </div>
@@ -477,9 +481,9 @@ export default function BookingConfirmation({ booking }) {
             ) : (
               /* Back View: Itinerary & Voucher Overview */
               <div>
-                <div className="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center border-bottom pb-3 mb-3">
                   <h4 className="fw-bold mb-0">Postcard Back: Stay Voucher Details</h4>
-                  <span className="badge bg-secondary font-monospace">{booking.bookingReference}</span>
+                  <span className="badge bg-secondary font-monospace text-wrap" style={{ overflowWrap: 'anywhere' }}>{booking.bookingReference}</span>
                 </div>
                 <div className="p-3 bg-white rounded border mb-3">
                   <h6 className="fw-bold text-primary mb-2">Check-in Instructions & Policy</h6>

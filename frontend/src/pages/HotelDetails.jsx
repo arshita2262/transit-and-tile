@@ -20,6 +20,7 @@ export default function HotelDetails() {
   const [loading, setLoading] = useState(true);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
   const [error, setError] = useState('');
+  const [retried, setRetried] = useState(0);
   const [apiError, setApiError] = useState('');
 
   // 1. Fetch hotel details
@@ -69,10 +70,11 @@ export default function HotelDetails() {
           const params = new URLSearchParams(searchParams);
           params.set('checkIn', checkIn);
           params.set('checkOut', checkOut);
-          setSearchParams(params, { replace: true });
+          if (params.toString() !== searchParams.toString()) setSearchParams(params, { replace: true });
         }
       } catch (err) {
         if (isMounted) {
+          setAvailability(null);
           setApiError(err.message || 'Error checking availability.');
         }
       } finally {
@@ -82,17 +84,19 @@ export default function HotelDetails() {
 
     verifyAvailability();
     return () => { isMounted = false; };
-  }, [hotelId, checkIn, checkOut, today, searchParams, setSearchParams]);
+  }, [hotelId, checkIn, checkOut, today, searchParams, setSearchParams, retried]);
 
   const nights = calculateNights(checkIn, checkOut);
   const pricePerNight = hotel?.roomType?.pricePerNight || 0;
-  const estimatedTotal = availability?.estimatedTotalPrice || (pricePerNight * nights);
+  const checked = checkIn >= today && checkOut > checkIn && availability?.hotelId === Number(hotelId) && availability.checkIn === checkIn && availability.checkOut === checkOut ? availability : null;
+  const estimatedTotal = checked?.estimatedTotalPrice || (pricePerNight * nights);
 
   const handleProceedToBooking = () => {
-    if (!hotel || !hotel.roomType || !availability || !availability.available) return;
+    if (!hotel || !hotel.roomType || !checked?.available || checkingAvailability) return;
 
     navigate('/booking', {
       state: {
+        bookingIntent: crypto.randomUUID(),
         hotelId: hotel.id,
         hotelName: hotel.name,
         hotelLocation: hotel.location,
@@ -275,11 +279,11 @@ export default function HotelDetails() {
                   <span className="h3 fw-bold text-dark">{formatCurrency(pricePerNight)}</span>
                   <span className="text-muted small"> / night</span>
                 </div>
-                {availability && (
+                {checked && (
                   <div>
-                    {availability.available ? (
+                    {checked.available ? (
                       <span className="tt-badge-available">
-                        ● {availability.availableRooms} Available
+                        ● {checked.availableRooms} Available
                       </span>
                     ) : (
                       <span className="tt-badge-soldout">
@@ -352,7 +356,7 @@ export default function HotelDetails() {
                   <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   Checking live availability...
                 </button>
-              ) : availability && availability.available ? (
+              ) : checked?.available ? (
                 <button
                   type="button"
                   className="btn btn-tt-primary w-100 py-2 fs-6"
@@ -360,10 +364,16 @@ export default function HotelDetails() {
                 >
                   Reserve Stay →
                 </button>
-              ) : (
+              ) : checked ? (
                 <button type="button" className="btn btn-outline-danger w-100 py-2" disabled>
                   Sold Out for Selected Dates
                 </button>
+              ) : apiError && checkIn >= today && checkOut > checkIn ? (
+                <div><p className="text-muted small mb-2">Couldn’t check availability.</p>
+                  <button type="button" className="btn btn-tt-outline w-100" onClick={() => setRetried((n) => n + 1)}>Retry availability</button>
+                </div>
+              ) : (
+                <button type="button" className="btn btn-outline-secondary w-100" disabled>Check availability for valid dates</button>
               )}
 
               <div className="text-center mt-3">

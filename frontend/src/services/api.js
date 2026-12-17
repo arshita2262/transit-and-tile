@@ -72,40 +72,64 @@ export async function checkAvailability(hotelId, checkIn, checkOut) {
   return apiFetch(`/hotels/${hotelId}/availability?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}`);
 }
 
-/**
- * Create a confirmed one-room booking.
- * Note: Price and booking reference are authoritative backend calculations.
- * @param {Object} data - { roomTypeId, customerName, email, phone, checkIn, checkOut }
- */
-export async function createBooking(data) {
-  return apiFetch('/bookings', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
+let csrf;
+let sessionRequest;
+let sessionGeneration = 0;
+function resetSessionCache() {
+  ++sessionGeneration;
+  csrf = undefined;
+  sessionRequest = null;
 }
 
-/**
- * Look up a booking securely using reference + customer email.
- * @param {string} bookingReference
- * @param {string} email
- */
-export async function lookupBooking(bookingReference, email) {
-  return apiFetch('/bookings/lookup', {
-    method: 'POST',
-    body: JSON.stringify({ bookingReference: bookingReference.trim(), email: email.trim().toLowerCase() }),
-  });
+export function bootstrapSession() {
+  if (!sessionRequest) {
+    const generation = sessionGeneration;
+    const pending = apiFetch('/v1/session', { cache: 'no-store' })
+      .then((session) => {
+        if (generation !== sessionGeneration) throw new Error('Session changed.');
+        csrf = session.csrfToken;
+        return session;
+      }).finally(() => { if (sessionRequest === pending) sessionRequest = null; });
+    sessionRequest = pending;
+  }
+  return sessionRequest;
 }
 
-/**
- * Cancel a booking securely using reference + customer email.
- * @param {string} bookingReference
- * @param {string} email
- */
-export async function cancelBooking(bookingReference, email) {
-  return apiFetch(`/bookings/${encodeURIComponent(bookingReference.trim())}/cancel`, {
-    method: 'PATCH',
-    body: JSON.stringify({ email: email.trim().toLowerCase() }),
-  });
+async function change(path, method, data, headers = {}) {
+  if (!csrf) {
+    window.dispatchEvent(new Event('transit-session-check'));
+    throw new Error('Checking your session. Review the details and try again.');
+  }
+  try {
+    return await apiFetch('/v1' + path, {
+      method, headers: { ...headers, 'X-CSRF-TOKEN': csrf },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
+  } catch (error) {
+    if (error.status === 403 || error.status === 401) {
+      csrf = undefined;
+      window.dispatchEvent(new Event('transit-session-check'));
+    }
+    throw error;
+  }
 }
+
+export const registerAccount = (data) => change('/auth/register', 'POST', data);
+export async function loginAccount(data) {
+  const result = await change('/auth/login', 'POST', data);
+  resetSessionCache();
+  return result;
+}
+export async function logoutAccount() {
+  await change('/auth/logout', 'POST');
+  resetSessionCache();
+}
+export const updateProfile = (values) => change('/me', 'PATCH', values);
+export const getMyBookings = (bucket, page) => apiFetch('/v1/me/bookings?' + new URLSearchParams({ bucket, page }), { cache: 'no-store' });
+export const createBooking = (data, key) => change('/bookings', 'POST', data, { 'Idempotency-Key': key });
+export const getBooking = (reference) => apiFetch('/v1/bookings/' + encodeURIComponent(reference), { cache: 'no-store' });
+export const issueChallenge = (data) => change('/guest/challenges', 'POST', data);
+export const proveChallenge = (challengeId, code) => change('/guest/verify', 'POST', { challengeId, code });
+export const cancelBooking = (reference) => change('/bookings/' + encodeURIComponent(reference) + '/cancel', 'POST');
 
 export { apiFetch };

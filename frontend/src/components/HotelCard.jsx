@@ -7,6 +7,7 @@ export default function HotelCard({
   checkIn = '',
   checkOut = '',
   availability = null,
+  onRetryAvailability,
 }) {
   const imageUrl = hotel.imageUrls && hotel.imageUrls.length > 0
     ? hotel.imageUrls[0]
@@ -30,7 +31,11 @@ export default function HotelCard({
             />
             {availability && (
               <div className="position-absolute top-0 start-0 m-2">
-                {availability.available ? (
+                {availability.unknown ? (
+                  <span className="small text-muted">
+                    Couldn’t check availability. <button type="button" className="btn btn-link btn-sm p-0" onClick={onRetryAvailability}>Retry</button>
+                  </span>
+                ) : availability.available ? (
                   <span className="tt-badge-available">
                     ● Available ({availability.availableRooms} left)
                   </span>
