@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 class PhaseOneController {
     record Session(AccountService.Self actor, String csrfToken, String guestReference) {}
     record GuestAccess(BookingResponse booking, boolean cancelVerified) {}
+    record CancelInput(@jakarta.validation.constraints.PositiveOrZero Integer version, java.math.BigDecimal acceptedFee) {}
     private final AccountService accounts;
     private final WebSession session;
     private final RequestThrottles throttle;
@@ -104,10 +105,13 @@ class PhaseOneController {
     }
 
     @PostMapping("/bookings/{reference}/cancel")
-    ResponseEntity<BookingResponse> cancel(@PathVariable String reference, HttpServletRequest request) {
+    ResponseEntity<BookingResponse> cancel(@PathVariable String reference,
+            @RequestHeader(name="Idempotency-Key", required=false) String changeKey,
+            @Valid @RequestBody(required=false) CancelInput input, HttpServletRequest request) {
         String bookingRef = reference(reference);
         var response = bookings.cancel(bookingRef, authorizedActor(request), session.currentGuestReference(request),
-                session.canCancel(request, bookingRef));
+                session.canCancel(request, bookingRef), session.nonce(request), changeKey,
+                input == null ? null : input.version(), input == null ? null : input.acceptedFee());
         session.clearCancel(request, bookingRef);
         return privateResponse(HttpStatus.OK, response);
     }

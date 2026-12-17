@@ -35,6 +35,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
+    @ExceptionHandler(com.transitandtile.stay.TransitionService.Conflict.class)
+    public ResponseEntity<com.transitandtile.stay.TransitionService.ConflictData> handleStayConflict(
+            com.transitandtile.stay.TransitionService.Conflict failure) {
+        return ResponseEntity.status(409).body(failure.data());
+    }
+
     @ExceptionHandler(BookingConflictException.class)
     public ResponseEntity<ErrorResponse> handleBookingConflict(BookingConflictException ex) {
         log.warn("Booking conflict: {}", ex.getMessage());

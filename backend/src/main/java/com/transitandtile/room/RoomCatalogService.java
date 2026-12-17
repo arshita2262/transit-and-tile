@@ -32,15 +32,17 @@ public class RoomCatalogService {
     private final CancellationPolicy cancellation;
     private final JdbcTemplate jdbc;
     private final StayDateRules dates;
+    private final com.transitandtile.stay.StayStore stays;
 
     RoomCatalogService(HotelRepository hotels, RoomTypeRepository roomTypes, RoomInventory inventory,
-                       CancellationPolicy cancellation, JdbcTemplate jdbc, StayDateRules dates) {
+                       CancellationPolicy cancellation, JdbcTemplate jdbc, StayDateRules dates, com.transitandtile.stay.StayStore stays) {
         this.hotels = hotels;
         this.roomTypes = roomTypes;
         this.inventory = inventory;
         this.cancellation = cancellation;
         this.jdbc = jdbc;
         this.dates = dates;
+        this.stays = stays;
     }
 
     public Comparison compare(long hotelId, LocalDate arrival, LocalDate departure, int partySize) {
@@ -69,19 +71,21 @@ public class RoomCatalogService {
                 ORDER BY position, asset_id
                 """, (rs, n) -> new RoomOffer.Photo(rs.getString(1), rs.getString(2)), room.getId())
                 .stream().filter(photo -> isPublicHttps(photo.url())).toList();
+        var policy = stays.policy(room.getCancellationPolicyId());
+        var zone = ZoneId.of(hotel.getHotelZone());
         boolean fits = guests <= room.getCapacity();
         RoomOffer.DatedAvailability dated = null;
         if (arrival != null) {
             long nights = ChronoUnit.DAYS.between(arrival, departure);
             int free = Math.max(0, inventory.tightest(room, arrival, departure).free());
             BigDecimal amount = room.getPricePerNight().multiply(BigDecimal.valueOf(nights)).setScale(2, RoundingMode.HALF_UP);
-            var deadline = cancellation.deadline(arrival, hotel.getCheckInTime(), ZoneId.of(hotel.getHotelZone()));
+            var deadline = policy.deadline(arrival, hotel.getCheckInTime(), zone);
             dated = new RoomOffer.DatedAvailability(arrival, departure, nights, free, fits && free > 0,
-                    amount, cancellation.isWithinWindow(deadline), deadline, hotel.getHotelZone());
+                    amount, deadline != null && cancellation.isWithinWindow(deadline), deadline, hotel.getHotelZone());
         }
         return new RoomOffer(room.getId(), room.getRoomName(), room.getDescription(), room.getCapacity(),
                 room.getTotalRooms(), room.getBedConfiguration(), room.getAreaM2(), room.getPricePerNight(),
-                amenities, photos, fits, dated, CancellationPolicy.descriptionFor(ZoneId.of(hotel.getHotelZone())));
+                amenities, photos, fits, dated, policy.description(zone), policy.id());
     }
 
     private void validate(Hotel hotel, LocalDate arrival, LocalDate departure, int partySize) {

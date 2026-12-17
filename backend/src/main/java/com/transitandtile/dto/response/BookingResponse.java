@@ -11,6 +11,31 @@ import java.time.OffsetDateTime;
  * Never exposes JPA entities directly.
  */
 public class BookingResponse {
+    private int version;
+    private long cancellationPolicyVersion = 1;
+    private BigDecimal cancellationFee;
+    private String cancellationReason;
+    private java.time.Instant cancelledAt;
+    private java.util.List<String> allowedActions = java.util.List.of();
+    private java.util.List<com.transitandtile.stay.BookingStatusHistory> timeline = java.util.List.of();
+
+    public int getVersion() { return version; }
+    public long getCancellationPolicyVersion() { return cancellationPolicyVersion; }
+    public BigDecimal getCancellationFee() { return cancellationFee; }
+    public String getCancellationReason() { return cancellationReason; }
+    public java.time.Instant getCancelledAt() { return cancelledAt; }
+    public java.util.List<String> getAllowedActions() { return allowedActions; }
+    public java.util.List<com.transitandtile.stay.BookingStatusHistory> getTimeline() { return timeline; }
+    public void setTimeline(java.util.List<com.transitandtile.stay.BookingStatusHistory> timeline) { this.timeline = timeline; }
+
+    public void setLifecycle(int version, long policyVersion, BigDecimal fee, String reason, LocalDateTime when) {
+        this.version = version;
+        this.cancellationPolicyVersion = policyVersion;
+        this.cancellationFee = fee;
+        this.cancellationReason = reason;
+        this.cancelledAt = when == null ? null : when.toInstant(java.time.ZoneOffset.UTC);
+    }
+
     private Integer partySize;
     private String propertyTimeZone;
     private String agreedCheckInTime;
@@ -222,6 +247,7 @@ public class BookingResponse {
 
     public void setCancellable(boolean cancellable) {
         this.cancellable = cancellable;
+        this.allowedActions = cancellable ? java.util.List.of("CANCEL") : java.util.List.of();
     }
 
     public String getCancellationPolicy() {

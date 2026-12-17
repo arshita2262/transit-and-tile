@@ -154,10 +154,10 @@ public class AdminCatalogService {
             Long affected=jdbc.queryForObject("""
                 SELECT COUNT(*) FROM booking b JOIN room_type r ON b.room_type_id=r.room_type_id
                 JOIN hotel h ON r.hotel_id=h.hotel_id
-                WHERE b.room_type_id=? AND b.status='CONFIRMED' AND b.check_out>?
+                WHERE b.room_type_id=? AND (b.status='CHECKED_IN' OR (b.status='CONFIRMED' AND b.check_out>?))
                 AND (b.guest_count IS NULL OR b.guest_count>?)
                 """,Long.class,id,todayForHotel(hotelId),form.guestCapacity());
-            if(affected!=null&&affected>0) throw AdminErrors.conflict("A confirmed stay requires the current guest capacity.");
+            if(affected!=null&&affected>0) throw AdminErrors.conflict("An existing stay requires the current guest capacity.");
         }
         jdbc.update("""
             UPDATE room_type SET room_name=?,description=?,price_per_night=?,capacity=?,bed_configuration=?,
@@ -183,7 +183,7 @@ public class AdminCatalogService {
             SELECT SUM(CASE WHEN b.status='CONFIRMED' THEN 1 ELSE 0 END) confirmed,
                    SUM(CASE WHEN b.status='CANCELLED' THEN 1 ELSE 0 END) cancelled,
                    SUM(CASE WHEN b.status='CONFIRMED' AND b.check_in=? THEN 1 ELSE 0 END) arrivals,
-                   SUM(CASE WHEN b.status='CONFIRMED' AND b.check_out=? THEN 1 ELSE 0 END) departures,
+                   SUM(CASE WHEN b.status IN ('CONFIRMED','CHECKED_IN') AND b.check_out=? THEN 1 ELSE 0 END) departures,
                    COALESCE(SUM(CASE WHEN b.status='CONFIRMED' THEN b.total_amount ELSE 0 END),0) booking_value
             FROM booking b JOIN room_type r ON b.room_type_id=r.room_type_id WHERE 1=1
             """+bf,hotel==null?new Object[]{day,day}:new Object[]{day,day,hotel});

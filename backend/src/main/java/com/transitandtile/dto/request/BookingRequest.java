@@ -41,6 +41,11 @@ public class BookingRequest {
     @jakarta.validation.constraints.Max(value = 30, message = "Guest count cannot exceed 30")
     private Integer partySize;
 
+    @jakarta.validation.constraints.Positive
+    private Long cancellationPolicyVersion;
+    public Long getCancellationPolicyVersion() { return cancellationPolicyVersion; }
+    public void setCancellationPolicyVersion(Long version) { this.cancellationPolicyVersion = version; }
+
     public Integer getPartySize() { return partySize; }
     public void setPartySize(Integer partySize) { this.partySize = partySize; }
 

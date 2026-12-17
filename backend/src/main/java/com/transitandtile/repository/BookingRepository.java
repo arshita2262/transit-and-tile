@@ -20,6 +20,26 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     LocalDate latestStayEnd(@Param("roomId") Long roomId, @Param("status") BookingStatus status);
 
 
+    @Query("SELECT b.roomType.id FROM Booking b WHERE b.bookingReference=:reference")
+    Optional<Long> findCategoryId(@Param("reference") String reference);
+
+    @Query("""
+           SELECT new com.transitandtile.repository.projection.StayDates(b.checkIn, coalesce(b.inventoryEnd,b.checkOut))
+           FROM Booking b WHERE b.roomType.id=:room AND (b.status IN (:confirmed,:checkedIn) OR b.inventoryEnd IS NOT NULL)
+             AND b.checkIn<:until AND coalesce(b.inventoryEnd,b.checkOut)>:since
+           """)
+    List<StayDates> findOccupiedNights(@Param("room") long room, @Param("since") LocalDate since, @Param("until") LocalDate until,
+            @Param("confirmed") BookingStatus confirmed,@Param("checkedIn") BookingStatus checkedIn);
+
+    @Query("""
+           SELECT b FROM Booking b WHERE (:hotelId IS NULL OR b.roomType.hotel.id=:hotelId)
+             AND (:ref IS NULL OR b.bookingReference=:ref)
+             AND (:ref IS NOT NULL OR (b.checkIn<=:day AND b.checkOut>=:day))
+           """)
+    org.springframework.data.domain.Page<Booking> findDeskStays(@Param("day") LocalDate day,
+            @Param("hotelId") Long hotelId, @Param("ref") String ref,
+            org.springframework.data.domain.Pageable pageable);
+
     /**
      * Find booking by unique reference code.
      */
@@ -31,8 +51,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
         SELECT b FROM Booking b WHERE b.ownerId = :owner
         AND (:bucket = 'all'
          OR (:bucket = 'cancelled' AND b.status = :cancelled)
-         OR (:bucket = 'upcoming' AND b.status = :confirmed AND b.checkOut > :today)
-         OR (:bucket = 'past' AND b.status = :confirmed AND b.checkOut <= :today))
+         OR (:bucket = 'upcoming' AND b.status IN (:confirmed, com.transitandtile.entity.BookingStatus.CHECKED_IN) AND b.checkOut > :today)
+         OR (:bucket = 'past' AND ((b.status IN (:confirmed, com.transitandtile.entity.BookingStatus.CHECKED_IN) AND b.checkOut <= :today) OR b.status IN (com.transitandtile.entity.BookingStatus.CHECKED_OUT, com.transitandtile.entity.BookingStatus.NO_SHOW))))
         """)
     org.springframework.data.domain.Page<Booking> findOwnerHistory(
         @Param("owner") Long owner, @Param("bucket") String bucket, @Param("today") LocalDate today,

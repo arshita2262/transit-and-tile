@@ -38,12 +38,17 @@ class VerifiedBookingService {
     private final BookingRepository repository;
     private final BookingService core;
     private final Clock clock;
+    private final com.transitandtile.stay.TransitionService transitions;
+    private final com.transitandtile.stay.StayStore stays;
     private final TransactionTemplate attempts;
     VerifiedBookingService(BookingRepository repository, BookingService core, Clock clock,
-            PlatformTransactionManager manager) {
+            PlatformTransactionManager manager, com.transitandtile.stay.TransitionService transitions,
+            com.transitandtile.stay.StayStore stays) {
         this.repository = repository;
         this.core = core;
         this.clock = clock;
+        this.transitions = transitions;
+        this.stays = stays;
         attempts = new TransactionTemplate(manager);
         attempts.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         attempts.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -86,16 +91,25 @@ class VerifiedBookingService {
     BookingResponse read(String reference, AccountService.Actor actor, String guestReference) {
         var booking = repository.findByBookingReference(reference).orElseThrow(BookingNotFoundException::new);
         authorize(booking, actor, guestReference);
-        return core.snapshot(booking);
+        return withTimeline(booking);
     }
 
-    @Transactional
-    BookingResponse cancel(String reference, AccountService.Actor actor, String guestReference, boolean freshGuestProof) {
-        var booking = repository.findByReferenceWithLock(reference).orElseThrow(BookingNotFoundException::new);
-        authorize(booking, actor, guestReference);
-        if (booking.getOwnerId() == null && !freshGuestProof)
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Verify a new code before cancelling.");
-        return core.cancelAuthorized(booking);
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    BookingResponse cancel(String reference, AccountService.Actor actor, String guestReference, boolean freshGuestProof,
+                           String internalSession, String changeKey, Integer version, java.math.BigDecimal acceptedFee) {
+        var caller = actor == null || reference.equals(guestReference) ? com.transitandtile.stay.TransitionService.Actor.guest(internalSession)
+                : com.transitandtile.stay.TransitionService.Actor.customer(actor.id());
+        var booking = transitions.apply(reference, caller,
+                new com.transitandtile.stay.TransitionService.Change(com.transitandtile.stay.StayRules.Action.CANCEL,
+                        version, null, null, acceptedFee), changeKey, freshGuestProof,
+                b -> authorize(b, actor, guestReference));
+        return withTimeline(booking.booking());
+    }
+
+    private BookingResponse withTimeline(Booking booking) {
+        var response = core.snapshot(booking);
+        response.setTimeline(stays.timeline(booking.getId()));
+        return response;
     }
 
     @Transactional(readOnly=true)
@@ -160,6 +174,10 @@ class VerifiedBookingService {
                 out.writeUTF(request.getCheckOut().toString());
                 // An omitted value preserves the exact Phase 1 digest for legacy booking retries.
                 if (request.getPartySize() != null && request.getPartySize() != 1) out.writeInt(request.getPartySize());
+                if (request.getCancellationPolicyVersion() != null && request.getCancellationPolicyVersion() != 1) {
+                    out.writeUTF("policy-version");
+                    out.writeLong(request.getCancellationPolicyVersion());
+                }
             }
             return GuestCodeCrypto.hash(java.util.Base64.getEncoder().encodeToString(buffer.toByteArray()));
         } catch (IOException e) {

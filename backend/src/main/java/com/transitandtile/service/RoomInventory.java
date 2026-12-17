@@ -38,6 +38,8 @@ public class RoomInventory {
 
     public LocalDate latestCommittedEnd(long room,LocalDate minimum) {
         LocalDate found=bookings.latestStayEnd(room,BookingStatus.CONFIRMED);
+        LocalDate tracking=bookings.latestStayEnd(room,BookingStatus.CHECKED_IN);
+        if(tracking!=null&&(found==null||tracking.isAfter(found))) found=tracking;
         LocalDate block=store.latestBlockEnd(room);
         LocalDate until=found!=null&&found.isAfter(minimum)?found:minimum;
         return block!=null&&block.isAfter(until)?block:until;
@@ -58,8 +60,9 @@ public class RoomInventory {
     private List<Night> reservations(long room, LocalDate from, LocalDate to,int original) {
         TreeMap<LocalDate,Delta> events=new TreeMap<>();
         events.put(from,EMPTY);
-        for(var stay:bookings.findOverlappingStays(room,BookingStatus.CONFIRMED,from,to))
-            add(events,from,to,stay.checkIn(),stay.checkOut(),1,0);
+        var stays = store == null ? bookings.findOverlappingStays(room, BookingStatus.CONFIRMED, from, to)
+                : bookings.findOccupiedNights(room, from, to, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN);
+        for(var stay:stays) add(events,from,to,stay.checkIn(),stay.checkOut(),1,0);
         int capacity=original;
         boolean recorded=false;
         if(store!=null) {

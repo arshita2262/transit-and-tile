@@ -16,6 +16,9 @@ import com.transitandtile.exception.ResourceNotFoundException;
 import com.transitandtile.exception.RoomNotAvailableException;
 import com.transitandtile.repository.BookingRepository;
 import com.transitandtile.repository.RoomTypeRepository;
+import com.transitandtile.stay.PolicyVersion;
+import com.transitandtile.stay.StayStore;
+import com.transitandtile.stay.TransitionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -52,18 +55,28 @@ public class BookingService {
     private final RoomInventory roomInventory;
     private final CancellationPolicy cancellationPolicy;
     private final StayDateRules dates;
+    private final StayStore stays;
+    private final TransitionService transitions;
 
-    public BookingService(RoomTypeRepository roomTypeRepository,
-                          BookingRepository bookingRepository,
-                          BookingReferenceGenerator referenceGenerator,
-                          RoomInventory roomInventory,
-                          CancellationPolicy cancellationPolicy, StayDateRules dates) {
+    // Legacy standalone service tests have no persistent stay store.
+    BookingService(RoomTypeRepository roomTypeRepository, BookingRepository bookingRepository,
+                   BookingReferenceGenerator referenceGenerator, RoomInventory roomInventory,
+                   CancellationPolicy cancellationPolicy, StayDateRules dates) {
+        this(roomTypeRepository, bookingRepository, referenceGenerator, roomInventory, cancellationPolicy, dates, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public BookingService(RoomTypeRepository roomTypeRepository, BookingRepository bookingRepository,
+                          BookingReferenceGenerator referenceGenerator, RoomInventory roomInventory,
+                          CancellationPolicy cancellationPolicy, StayDateRules dates, StayStore stays, TransitionService transitions) {
         this.roomTypeRepository = roomTypeRepository;
         this.bookingRepository = bookingRepository;
         this.referenceGenerator = referenceGenerator;
         this.roomInventory = roomInventory;
         this.cancellationPolicy = cancellationPolicy;
         this.dates = dates;
+        this.stays = stays;
+        this.transitions = transitions;
     }
 
     /**
@@ -111,6 +124,11 @@ public class BookingService {
                     "This room category accommodates at most " + roomType.getCapacity() + " guests.");
         }
 
+        Long acceptedPolicy = request.getCancellationPolicyVersion();
+        if ((acceptedPolicy == null && roomType.getCancellationPolicyId() != 1)
+                || (acceptedPolicy != null && acceptedPolicy != roomType.getCancellationPolicyId()))
+            throw new BookingConflictException("The cancellation terms changed. Review this room again before booking.");
+
         // Recheck availability while holding the lock.
         var tightest = roomInventory.tightest(roomType, request.getCheckIn(), request.getCheckOut());
         if (tightest.free() < 1) {
@@ -134,6 +152,7 @@ public class BookingService {
             booking = bookingRepository.saveAndFlush(booking);
         }
 
+        if (transitions != null) transitions.confirmed(booking);
         log.info("Booking created");
 
         return toResponse(booking, hotel, roomType, nights);
@@ -185,14 +204,14 @@ public class BookingService {
 
     /** Called from the verified booking transaction, after locking and checking ownership. */
     public BookingResponse cancelAuthorized(Booking booking) {
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BookingConflictException("Booking is already cancelled.");
         }
 
         RoomType roomType = booking.getRoomType();
         Hotel hotel = roomType.getHotel();
         OffsetDateTime deadline = savedDeadline(booking, hotel);
-        if (!cancellationPolicy.isWithinWindow(deadline)) {
+        if (deadline == null || !cancellationPolicy.isWithinWindow(deadline)) {
             throw new CancellationWindowClosedException();
         }
 
@@ -239,11 +258,17 @@ public class BookingService {
         Booking booking = new Booking(roomType, reference, request.getCustomerName().trim(), email, request.getPhone().trim(),
                 request.getCheckIn(), request.getCheckOut(), price, total, BookingStatus.CONFIRMED, LocalDateTime.now(LOCAL_ZONE));
         Hotel hotel = roomType.getHotel();
-        OffsetDateTime deadline = cancellationPolicy.deadline(request.getCheckIn(), hotel.getCheckInTime(), ZoneId.of(hotel.getHotelZone()));
+        long policyId = roomType.getCancellationPolicyId();
+        PolicyVersion policy = stays == null ? PolicyVersion.STANDARD : stays.policy(policyId);
+        ZoneId zone = ZoneId.of(hotel.getHotelZone());
+        OffsetDateTime deadline = policyId == 1
+                ? cancellationPolicy.deadline(request.getCheckIn(), hotel.getCheckInTime(), zone)
+                : policy.deadline(request.getCheckIn(), hotel.getCheckInTime(), zone);
+        booking.freezeCancellationPolicy(policy.id());
         booking.captureAgreement(request.getPartySize() == null ? 1 : request.getPartySize(),
                 new BookedTerms(hotel.getName(), hotel.getLocation(), roomType.getRoomName(), hotel.getHotelZone(),
-                        hotel.getCheckInTime().toString(), hotel.getCheckOutTime().toString(), CancellationPolicy.descriptionFor(ZoneId.of(hotel.getHotelZone())),
-                        deadline.toString(), roomType.getCapacity(), false));
+                        hotel.getCheckInTime().toString(), hotel.getCheckOutTime().toString(), policy.description(zone),
+                        deadline == null ? null : deadline.toString(), roomType.getCapacity(), false));
         return booking;
     }
 
@@ -275,11 +300,13 @@ public class BookingService {
         OffsetDateTime deadline = savedDeadline(booking, hotel);
         response.setCancellationDeadline(deadline);
         response.setCancellable(booking.getStatus() == BookingStatus.CONFIRMED
-                && cancellationPolicy.isWithinWindow(deadline));
+                && deadline != null && cancellationPolicy.isWithinWindow(deadline));
         response.setCancellationPolicy(terms == null ? CancellationPolicy.descriptionFor(ZoneId.of(hotel.getHotelZone())) : terms.cancellationPolicy());
         response.setStayTerms(booking.getGuestCount(), terms == null ? null : terms.timeZone(),
                 terms == null ? null : terms.checkInTime(), terms == null ? null : terms.checkOutTime(),
                 terms != null && terms.reconstructed());
+        response.setLifecycle(booking.getEventVersion(), booking.getCancellationPolicyId(),
+                booking.getCancellationFee(), booking.getCancellationReason(), booking.getCancelledAt());
         return response;
     }
 
@@ -292,7 +319,7 @@ public class BookingService {
     private OffsetDateTime savedDeadline(Booking booking, Hotel hotel) {
         BookedTerms terms = booking.getBookedTerms();
         return terms == null ? cancellationPolicy.deadline(booking.getCheckIn(), hotel.getCheckInTime(), ZoneId.of(hotel.getHotelZone()))
-                : OffsetDateTime.parse(terms.cancellationDeadline());
+                : terms.cancellationDeadline() == null ? null : OffsetDateTime.parse(terms.cancellationDeadline());
     }
 
 }
