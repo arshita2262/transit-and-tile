@@ -2,7 +2,7 @@ import ConfirmationDocumentButton from '../features/postcard/ConfirmationDocumen
 import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useState } from 'react';
 import { statusLabel } from '../features/stay/stayLabels';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { getDestinationDetails, POSTCARD_WEATHER_NOTE } from '../utils/destinationData';
 import { useSession } from '../features/account/SessionContext';
 import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
@@ -324,6 +324,8 @@ export default function BookingConfirmation({ booking }) {
       setDownloading(false);
     }
   };
+
+  if (booking&&['PENDING','EXPIRED'].includes(booking.status))return <Navigate replace to="/sandbox-checkout" />;
 
   if (!booking) {
     return (

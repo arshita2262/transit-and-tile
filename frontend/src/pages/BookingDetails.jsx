@@ -1,4 +1,5 @@
 import PriceBreakdown from '../features/pricing/PriceBreakdown';
+import { useSandboxMode } from '../features/checkout/sandboxMode';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { createBooking, quoteStay } from '../services/api';
@@ -13,6 +14,7 @@ export default function BookingDetails({ onBookingChange }) {
   const bookingState = location.state || {};
   const { actor, noteGuest, ready } = useSession();
   const intent = useRef(null);
+  const sandbox=useSandboxMode();
 
   const {
     hotelId,
@@ -136,7 +138,7 @@ export default function BookingDetails({ onBookingChange }) {
 
       // Share the confirmed booking in memory so both screens can open it directly.
       onBookingChange(response);
-      navigate('/confirmation', { replace: true });
+      navigate(response.holdExpiresAt&&['PENDING','EXPIRED'].includes(response.status)?'/sandbox-checkout':'/confirmation', { replace: true });
     } catch (err) {
       if (err.code === 'PRICE_QUOTE_REVIEW') {
         if (err.body?.quote) {
@@ -275,6 +277,7 @@ export default function BookingDetails({ onBookingChange }) {
                   <p className="text-muted small mb-0 mt-2">Quotes last 10 minutes and don’t hold a room. No payment is collected.</p>
                 </div>
 
+                {sandbox?.newCheckout&&<p className="small alert alert-info">This local test places a ten-minute room hold before a simulated payment. No real money moves.</p>}
                 {quote ? <div className="mb-3" aria-live="polite">
                   <PriceBreakdown price={quote.price} title="Reviewed price" />
                   <p className="small text-muted mt-2">Valid until {formatCancellationDeadline(quote.expiresAt, terms.timeZone)}.</p>
@@ -294,10 +297,10 @@ export default function BookingDetails({ onBookingChange }) {
                   {isSubmitting ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                      Confirming Room & Generating Postcard...
+                      {sandbox?.newCheckout?'Creating your test hold…':'Confirming Room & Generating Postcard...'}
                     </>
                   ) : (
-                    quote && !couponChanged ? `Confirm Reservation • ${formatCurrency(quote.price.total)}`
+                    quote && !couponChanged ? `${sandbox?.newCheckout?'Reserve test hold':'Confirm Reservation'} • ${formatCurrency(quote.price.total)}`
                       : 'Confirm Reservation (quote required)'
                   )}
                 </button>

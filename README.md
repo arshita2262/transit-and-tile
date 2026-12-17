@@ -202,6 +202,7 @@ For the original design and constraints, see `DESIGN.md`. For identity and guest
 - [Phase 5 pricing, quote verification and rollout notes](docs/phase-5-pricing.md)
 - [Phase 6 discovery, saved hotels and moderation checks](docs/phase-6-discovery.md)
 - [Phase 7 inbox, confirmation documents, reports and rollback checks](docs/phase-7-communications.md)
+- [Phase 8 local-only sandbox checkout, refunds and safety checks](docs/phase-8-sandbox-payments.md)
 
 ## Assumptions and Limitations
 

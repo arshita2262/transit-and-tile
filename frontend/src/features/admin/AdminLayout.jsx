@@ -1,4 +1,6 @@
 import OperationalReports from './OperationalReports';
+import SandboxStaff from '../checkout/SandboxStaff';
+import { useSandboxMode } from '../checkout/sandboxMode';
 import ReviewModeration from './ReviewModeration';
 import { useState } from 'react';
 import Arrivals from './Arrivals';
@@ -148,6 +150,7 @@ function Reconfirm() {
 
 export default function AdminLayout() {
   const {actor,ready}=useSession();
+  const sandbox=useSandboxMode();
   if(!ready)return <p className="container py-5" role="status">Checking staff access…</p>;
   if(!actor)return <Navigate to="/login" replace />;
   if(actor.role!=='PLATFORM_ADMIN')return <section className="container py-5">
@@ -159,7 +162,7 @@ export default function AdminLayout() {
       <div className="small text-primary fw-semibold text-uppercase">Transit &amp; Tile · Platform administration</div>
       <h1 className="h2">Staff workspace</h1>
       <nav className="d-flex gap-2 flex-wrap mt-3" aria-label="Staff sections">
-        {[['/admin','Overview'],['/admin/hotels','Properties'],['/admin/stays','Arrivals and departures'],['/admin/policies','Cancellation policies'],['/admin/users','Customers'],['/admin/reviews','Reviews'],['/admin/reports','Reports'],['/admin/audit','Audit log']].map(([path,label])=>
+        {[['/admin','Overview'],['/admin/hotels','Properties'],['/admin/stays','Arrivals and departures'],['/admin/policies','Cancellation policies'],['/admin/users','Customers'],['/admin/reviews','Reviews'],['/admin/reports','Reports'],...(sandbox?.enabled?[['/admin/sandbox-payments','Sandbox payments']]:[]),['/admin/audit','Audit log']].map(([path,label])=>
           <NavLink end={path==='/admin'} className={({isActive})=>`btn ${isActive?'btn-tt-primary':'btn-tt-outline'}`}
             to={path} key={path}>{label}</NavLink>)}
       </nav>
@@ -175,6 +178,7 @@ export default function AdminLayout() {
       <Route path="users" element={<Customers />} />
       <Route path="reviews" element={<ReviewModeration />} />
       <Route path="reports" element={<OperationalReports />} />
+      <Route path="sandbox-payments" element={<SandboxStaff />} />
       <Route path="audit" element={<AuditStream />} />
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

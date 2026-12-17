@@ -1,5 +1,5 @@
 export const statusLabel = (value) => ({
-  CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled', CHECKED_IN: 'Checked in',
+  PENDING: 'Awaiting test payment', EXPIRED: 'Hold ended', CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled', CHECKED_IN: 'Checked in',
   CHECKED_OUT: 'Checked out', NO_SHOW: 'No-show',
 })[value] || 'Status unavailable';
 

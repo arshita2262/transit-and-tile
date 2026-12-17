@@ -1,4 +1,5 @@
 import Inbox from './features/notifications/Inbox';
+import PendingPayment from './features/checkout/PendingPayment';
 import PostcardHistory from './features/postcard/PostcardHistory';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
@@ -35,13 +36,14 @@ function AppRoutes() {
   const { pathname } = useLocation();
   const [restored, setRestored] = useState(null);
   const activeReference = activeBooking?.bookingReference || guestReference;
+  const sandboxStay = Boolean(activeBooking?.holdExpiresAt || restored?.booking?.holdExpiresAt);
   function updateBooking(next) {
     setActiveBooking(next);
     setRestored((prior) => prior?.reference === next?.bookingReference ? null : prior);
     setBookingRevision((revision) => revision+1);
   }
   useEffect(() => {
-    if (!activeReference || !['/my-bookings', '/confirmation'].includes(pathname)) return;
+    if (!activeReference || !['/my-bookings', '/confirmation', '/sandbox-checkout'].includes(pathname)) return;
     let current = true;
     let sequence = 0;
     const refresh = () => {
@@ -56,14 +58,15 @@ function AppRoutes() {
     };
     refresh();
     window.addEventListener('focus', refresh);
-    return () => { current = false; window.removeEventListener('focus', refresh); };
-  }, [activeReference, bookingRevision, pathname]);
+    const poll=sandboxStay?setInterval(refresh,4500):null;
+    return () => { current = false; if(poll)clearInterval(poll); window.removeEventListener('focus', refresh); };
+  }, [activeReference, bookingRevision, pathname, sandboxStay]);
 
   const fetched = restored?.reference === activeReference ? restored : null;
   const booking = fetched?.denied ? null
     : fetched?.booking && (!activeBooking || fetched.booking.version >= activeBooking.version)
       ? fetched.booking : activeBooking;
-  if (!ready && ['/my-bookings', '/confirmation'].includes(pathname)) {
+  if (!ready && ['/my-bookings', '/confirmation', '/sandbox-checkout'].includes(pathname)) {
     return <p className="container py-5" role="status">Checking your session…</p>;
   }
   return (
@@ -79,6 +82,7 @@ function AppRoutes() {
             <Route path="/hotels/:hotelId" element={<HotelDetails />} />
             <Route path="/booking" element={<BookingDetails onBookingChange={updateBooking} />} />
             <Route path="/confirmation" element={<BookingConfirmation booking={booking} />} />
+            <Route path="/sandbox-checkout" element={<PendingPayment booking={booking} onBookingChange={updateBooking} />} />
             <Route path="/my-bookings" element={<MyBookings booking={booking} onBookingChange={updateBooking} />} />
             <Route path="/login" element={<SignIn key="login" />} />
             <Route path="/register" element={<SignIn key="register" register />} />

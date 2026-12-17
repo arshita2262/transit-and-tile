@@ -110,7 +110,7 @@ class PhaseOneMigrationTest {
         byte[] dummyEnvelope=new byte[]{27,8,91};
         jdbc.update("INSERT INTO guest_mail_outbox(challenge_id,envelope,next_attempt_at) VALUES (?,?,?)",task,dummyEnvelope,fixtureTime);
 
-        var notices=Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        var notices=Flyway.configure().dataSource(ds).target("8").baselineOnMigrate(false).load();
         assertThat(notices.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking_notice",Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_job",Integer.class)).isZero();
@@ -120,5 +120,11 @@ class PhaseOneMigrationTest {
         assertThat(jdbc.queryForObject("SELECT pre_arrival_reminders FROM users WHERE email_key='upgraded-preferences@example.test'",Boolean.class)).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking_status_history WHERE event_key='baseline'",Integer.class)).isOne();
         assertThat(notices.migrate().migrationsExecuted).isZero();
+        var sandbox=Flyway.configure().dataSource(ds).baselineOnMigrate(false).load();
+        assertThat(sandbox.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT hold_expires_at FROM booking WHERE booking_id=?",java.time.LocalDateTime.class,legacyId)).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sandbox_payment_order",Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sandbox_invoice",Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT state FROM guest_mail_outbox WHERE challenge_id=?",String.class,task)).isEqualTo("QUEUED");
     }
 }

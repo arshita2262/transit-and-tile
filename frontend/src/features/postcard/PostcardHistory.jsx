@@ -16,7 +16,7 @@ export default function PostcardHistory({ onChoose }) {
   useEffect(()=>{
     if(!customer)return;
     let current=true;
-    getMyBookings('all',page).then(data=>{if(current)setList({data,page});}).catch(failure=>{
+    getMyBookings('postcards',page).then(data=>{if(current)setList({data,page});}).catch(failure=>{
       if(current)setList({error:failure.message,page});
     });
     return ()=>{current=false;};

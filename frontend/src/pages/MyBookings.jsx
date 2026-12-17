@@ -1,4 +1,6 @@
 import ConfirmationDocumentButton from '../features/postcard/ConfirmationDocumentButton';
+import { CheckoutPanel } from '../features/checkout/PendingPayment';
+import { useSandboxMode } from '../features/checkout/sandboxMode';
 import ReviewEditor from '../features/engagement/ReviewEditor';
 import PriceBreakdown from '../features/pricing/PriceBreakdown';
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +13,7 @@ import { getBooking, getMyBookings, cancelBooking } from '../services/api';
 import { formatCancellationDeadline, formatCurrency, formatDateDisplay } from '../utils/dateUtils';
 
 function History({ activeReference, onChoose, revision }) {
+  const sandbox=useSandboxMode();
   const [bucket, setBucket] = useState('upcoming');
   const [page, setPage] = useState(0);
   const [results, setResults] = useState(null);
@@ -28,7 +31,7 @@ function History({ activeReference, onChoose, revision }) {
   return <section className="card p-3 p-md-4 mb-4" aria-label="Booking history">
     <h2 className="h5">Your trips</h2>
     <div className="d-flex flex-wrap gap-2 mb-3">
-      {[['upcoming', 'Upcoming and current'], ['past', 'Past stays'], ['cancelled', 'Cancelled'], ['all', 'All trips']].map(([value, label]) => (
+      {[['upcoming', 'Upcoming and current'], ['past', 'Past stays'], ['cancelled', 'Cancelled'], ...(sandbox?.enabled?[['checkout','Test checkouts']]:[]), ['all', 'All trips']].map(([value, label]) => (
         <button key={value} className={`btn btn-sm ${bucket === value ? 'btn-tt-primary' : 'btn-tt-outline'}`}
           type="button" aria-pressed={bucket === value} onClick={() => { setBucket(value); setPage(0); setHistoryError(''); }}>
           {label}
@@ -243,6 +246,7 @@ export default function MyBookings({ booking, onBookingChange }) {
                 </div>
               </div>
 
+              {booking.holdExpiresAt&&<CheckoutPanel key={booking.bookingReference} reference={booking.bookingReference}/>}
               <PriceBreakdown price={booking.priceBreakdown} title="Saved booking price" totalLabel="Total Booking Value" />
               {!booking.priceBreakdown && <p className="small">Saved booking total: <strong>{formatCurrency(booking.totalAmount)}</strong></p>}
 
@@ -259,14 +263,14 @@ export default function MyBookings({ booking, onBookingChange }) {
 
               {/* Actions Footer */}
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
-                <Link
+                {!["PENDING","EXPIRED"].includes(booking.status)&&<Link
                   to="/confirmation"
                   className="btn btn-tt-outline btn-sm"
                 >
                   📮 View Destination Postcard
-                </Link>
+                </Link>}
 
-                <ConfirmationDocumentButton reference={booking.bookingReference}/>
+                {!["PENDING","EXPIRED"].includes(booking.status)&&<ConfirmationDocumentButton reference={booking.bookingReference}/>}
 
                 {booking.cancellable && (
                   <button

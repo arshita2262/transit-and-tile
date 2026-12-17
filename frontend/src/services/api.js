@@ -160,4 +160,13 @@ export const markNoticeRead = (id) => change('/me/notifications/'+encodeURICompo
 export const downloadConfirmation = (reference) => apiFetch('/v1/bookings/'+encodeURIComponent(reference)+'/confirmation-document',
   {cache:'no-store',headers:{Accept:'application/pdf'}});
 
+const sandboxCheckout=(reference)=>'/bookings/'+encodeURIComponent(reference)+'/sandbox-payment';
+const sandboxInvoice=(reference)=>'/v1/bookings/'+encodeURIComponent(reference)+'/sandbox-invoice';
+export const getSandboxMode=(signal)=>apiFetch('/v1/sandbox-payments/mode',{signal,cache:'no-store'});
+export const getSandboxCheckout=(reference,signal)=>apiFetch('/v1'+sandboxCheckout(reference),{signal,cache:'no-store'});
+export const sandboxAction=(reference,action,body)=>change(sandboxCheckout(reference)+'/'+action,'POST',body);
+export const getSandboxInvoice=(reference)=>apiFetch(sandboxInvoice(reference),{cache:'no-store'});
+export const downloadSandboxInvoice=(reference)=>apiFetch(sandboxInvoice(reference)+'?pdf=true',
+  {cache:'no-store',headers:{Accept:'application/pdf'}});
+
 export { apiFetch };
